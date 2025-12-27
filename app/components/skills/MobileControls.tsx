@@ -212,8 +212,11 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
       >
         <div
           ref={joystickRef}
-          className="relative w-full h-full rounded-full bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50"
+          className="relative w-full h-full rounded-full backdrop-blur-md"
           style={{
+            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+            border: '2px solid rgba(59, 130, 246, 0.8)',
+            boxShadow: '0 0 20px rgba(59, 130, 246, 0.4), inset 0 0 15px rgba(59, 130, 246, 0.1)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
@@ -224,27 +227,35 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
         >
           {/* Joystick Handle */}
           <motion.div
-            className="absolute rounded-full bg-primary-500/80 border-2 border-primary-400 pointer-events-none"
+            className="absolute rounded-full pointer-events-none"
             style={{
               left: '50%',
               top: '50%',
               width: `${joystickSize / 2}px`,
               height: `${joystickSize / 2}px`,
+              backgroundColor: 'rgba(59, 130, 246, 0.9)',
+              border: '2px solid rgba(96, 165, 250, 1)',
+              boxShadow: '0 0 15px rgba(59, 130, 246, 0.6), inset 0 0 10px rgba(96, 165, 250, 0.3)',
               x: joystickPosition.x - joystickSize / 4,
               y: joystickPosition.y - joystickSize / 4,
             }}
             animate={{
               scale: isJoystickActive ? 1.2 : 1,
+              boxShadow: isJoystickActive 
+                ? '0 0 25px rgba(59, 130, 246, 0.8), inset 0 0 15px rgba(96, 165, 250, 0.4)'
+                : '0 0 15px rgba(59, 130, 246, 0.6), inset 0 0 10px rgba(96, 165, 250, 0.3)',
             }}
           />
           {/* Center dot */}
           <div
-            className="absolute rounded-full bg-primary-400/50 pointer-events-none"
+            className="absolute rounded-full pointer-events-none"
             style={{
               left: '50%',
               top: '50%',
               width: '8px',
               height: '8px',
+              backgroundColor: 'rgba(96, 165, 250, 0.8)',
+              boxShadow: '0 0 8px rgba(96, 165, 250, 0.6)',
               transform: 'translate(-50%, -50%)',
             }}
           />
@@ -271,19 +282,24 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
         {/* Forward Button - Top Center */}
         <motion.button
           ref={forwardRef}
-          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          className="absolute rounded-lg backdrop-blur-md flex items-center justify-center"
           style={{
             top: '0px',
             left: '50%',
             marginLeft: `-${buttonSize / 2}px`,
             width: `${buttonSize}px`,
             height: `${buttonSize}px`,
+            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+            border: '2px solid rgba(59, 130, 246, 0.8)',
+            color: '#60a5fa',
+            boxShadow: '0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.1)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
           }}
-          whileTap={{ scale: 0.9 }}
+          whileTap={{ scale: 0.9, boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
+          whileHover={{ boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
         >
           <svg
             className="pointer-events-none"
@@ -292,26 +308,31 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" />
           </svg>
         </motion.button>
 
         {/* Backward Button - Bottom Center */}
         <motion.button
           ref={backwardRef}
-          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          className="absolute rounded-lg backdrop-blur-md flex items-center justify-center"
           style={{
             bottom: '0px',
             left: '50%',
             marginLeft: `-${buttonSize / 2}px`,
             width: `${buttonSize}px`,
             height: `${buttonSize}px`,
+            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+            border: '2px solid rgba(59, 130, 246, 0.8)',
+            color: '#60a5fa',
+            boxShadow: '0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.1)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
           }}
-          whileTap={{ scale: 0.9 }}
+          whileTap={{ scale: 0.9, boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
+          whileHover={{ boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
         >
           <svg
             className="pointer-events-none"
@@ -320,26 +341,31 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
           </svg>
         </motion.button>
 
         {/* Left Button - Left Center */}
         <motion.button
           ref={leftRef}
-          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          className="absolute rounded-lg backdrop-blur-md flex items-center justify-center"
           style={{
             left: '0px',
             top: '50%',
             marginTop: `-${buttonSize / 2}px`,
             width: `${buttonSize}px`,
             height: `${buttonSize}px`,
+            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+            border: '2px solid rgba(59, 130, 246, 0.8)',
+            color: '#60a5fa',
+            boxShadow: '0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.1)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
           }}
-          whileTap={{ scale: 0.9 }}
+          whileTap={{ scale: 0.9, boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
+          whileHover={{ boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
         >
           <svg
             className="pointer-events-none"
@@ -348,26 +374,31 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
           </svg>
         </motion.button>
 
         {/* Right Button - Right Center */}
         <motion.button
           ref={rightRef}
-          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          className="absolute rounded-lg backdrop-blur-md flex items-center justify-center"
           style={{
             right: '0px',
             top: '50%',
             marginTop: `-${buttonSize / 2}px`,
             width: `${buttonSize}px`,
             height: `${buttonSize}px`,
+            backgroundColor: 'rgba(30, 41, 59, 0.95)',
+            border: '2px solid rgba(59, 130, 246, 0.8)',
+            color: '#60a5fa',
+            boxShadow: '0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 10px rgba(59, 130, 246, 0.1)',
             touchAction: 'none',
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
           }}
-          whileTap={{ scale: 0.9 }}
+          whileTap={{ scale: 0.9, boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
+          whileHover={{ boxShadow: '0 0 20px rgba(59, 130, 246, 0.6), inset 0 0 15px rgba(59, 130, 246, 0.2)' }}
         >
           <svg
             className="pointer-events-none"
@@ -376,7 +407,7 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
           </svg>
         </motion.button>
       </div>
