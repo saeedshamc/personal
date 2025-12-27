@@ -1,13 +1,14 @@
 'use client'
 
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState, useEffect, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { skills } from '@/data/skills'
 import Building3D from './Building3D'
 import BuildingUI from './BuildingUI'
-import FirstPersonControls from './FirstPersonControls'
+import FirstPersonControls, { FirstPersonControlsRef } from './FirstPersonControls'
+import MobileControlsWrapper from './MobileControlsWrapper'
 
 export type ViewMode = 'corridor' | 'room'
 export type MovementMode = 'walking' | 'flying'
@@ -17,27 +18,37 @@ export default function Skills3DExperience() {
   const [viewMode, setViewMode] = useState<ViewMode>('corridor')
   const [movementMode, setMovementMode] = useState<MovementMode>('walking')
   const [cameraPosition, setCameraPosition] = useState<[number, number, number]>([0, 1.6, 0])
+  const [isMobile, setIsMobile] = useState(false)
+  const controlsRef = useRef<FirstPersonControlsRef>(null)
 
-  // Keyboard controls for movement
+  // Detect mobile device
   useEffect(() => {
-    const keys: { [key: string]: boolean } = {}
-    
-    const handleKeyDown = (e: KeyboardEvent) => {
-      keys[e.key.toLowerCase()] = true
-    }
-    
-    const handleKeyUp = (e: KeyboardEvent) => {
-      keys[e.key.toLowerCase()] = false
+    const checkMobile = () => {
+      setIsMobile(
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+          navigator.userAgent
+        ) || window.innerWidth < 768
+      )
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-    }
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
   }, [])
+
+  // Mobile movement handler
+  const handleMobileMove = (direction: 'forward' | 'backward' | 'left' | 'right', active: boolean) => {
+    if (controlsRef.current) {
+      controlsRef.current.handleMobileMove(direction, active)
+    }
+  }
+
+  // Mobile rotation handler
+  const handleMobileRotate = (deltaX: number, deltaY: number) => {
+    if (controlsRef.current) {
+      controlsRef.current.handleMobileRotate(deltaX, deltaY)
+    }
+  }
 
   const enterRoom = (roomIndex: number) => {
     setCurrentRoomIndex(roomIndex)
@@ -71,7 +82,10 @@ export default function Skills3DExperience() {
           {viewMode === 'corridor' ? (
             <>
               {/* First Person Controls for walking in corridor */}
-              <FirstPersonControls />
+              <FirstPersonControls 
+                ref={controlsRef}
+                onMobileRotate={isMobile ? () => {} : undefined}
+              />
             </>
           ) : (
             <OrbitControls
@@ -102,6 +116,14 @@ export default function Skills3DExperience() {
         onExitRoom={exitRoom}
         onToggleMovementMode={() => setMovementMode(movementMode === 'walking' ? 'flying' : 'walking')}
       />
+
+      {/* Mobile Controls */}
+      {viewMode === 'corridor' && (
+        <MobileControlsWrapper
+          onMove={handleMobileMove}
+          onRotate={handleMobileRotate}
+        />
+      )}
     </div>
   )
 }

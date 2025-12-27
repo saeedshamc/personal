@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { Skill } from '@/data/skills'
 import Corridor from './building/Corridor'
 import SkillRoom from './building/SkillRoom'
+import ExitDoor from './building/ExitDoor'
 import { ViewMode } from './Skills3DExperience'
 
 interface Building3DProps {
@@ -14,6 +15,7 @@ interface Building3DProps {
   viewMode: ViewMode
   onEnterRoom: (index: number) => void
   onExitRoom: () => void
+  onExitSkillsRoom?: () => void
 }
 
 export default function Building3D({
@@ -22,6 +24,7 @@ export default function Building3D({
   viewMode,
   onEnterRoom,
   onExitRoom,
+  onExitSkillsRoom,
 }: Building3DProps) {
   const buildingRef = useRef<THREE.Group>(null)
 
@@ -33,8 +36,20 @@ export default function Building3D({
   const leftRooms = skills.filter((_, i) => i % 2 === 0)
   const rightRooms = skills.filter((_, i) => i % 2 === 1)
 
+  // Calculate corridor start position (beginning of corridor)
+  const corridorLength = skills.length * 3
+  const startZ = -corridorLength / 2
+
   return (
     <group ref={buildingRef}>
+      {/* Exit Door at the beginning of corridor */}
+      {onExitSkillsRoom && viewMode === 'corridor' && (
+        <ExitDoor
+          position={[0, 1.5, startZ]}
+          onExit={onExitSkillsRoom}
+        />
+      )}
+
       {/* Main Corridor */}
       <Corridor 
         length={skills.length * 3} 

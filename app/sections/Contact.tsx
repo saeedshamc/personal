@@ -12,7 +12,7 @@ export default function Contact() {
             Get In Touch
           </h2>
           <p className="text-gray-300 text-lg mb-6">
-            I'm always open to discussing new projects, creative ideas, or opportunities.
+            I&apos;m always open to discussing new projects, creative ideas, or opportunities.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             <a

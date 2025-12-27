@@ -81,7 +81,7 @@ export default function ContactRoom({ position }: ContactRoomProps) {
       >
         <div className="bg-dark-800/90 backdrop-blur-md border border-primary-500/50 rounded-lg p-6 max-w-[400px] shadow-2xl text-center">
           <p className="text-gray-300 text-lg mb-4">
-            Let's work together!
+            Let&apos;s work together!
           </p>
           <p className="text-primary-400 text-xl font-semibold">
             your.email@example.com

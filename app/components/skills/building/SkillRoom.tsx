@@ -242,8 +242,8 @@ export default function SkillRoom({
             skillName={skill.name}
             roomNumber={roomIndex + 1}
             onEnter={onEnter}
-            isHovered={hovered}
-            onHover={setHovered}
+            isHovered={false}
+            onHover={() => {}}
             isLeft={isLeft}
           />
 

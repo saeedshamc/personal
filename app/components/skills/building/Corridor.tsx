@@ -136,25 +136,6 @@ export default function Corridor({ length, onEnterRoom, skills }: CorridorProps)
         )
       })}
 
-      {/* Direction Arrows - Adjusted for new height */}
-      <Text
-        position={[0, 3, startZ - 2]}
-        fontSize={0.5}
-        color="#3b82f6"
-        anchorX="center"
-        anchorY="middle"
-      >
-        START
-      </Text>
-      <Text
-        position={[0, 3, -startZ + 2]}
-        fontSize={0.5}
-        color="#3b82f6"
-        anchorX="center"
-        anchorY="middle"
-      >
-        END
-      </Text>
     </group>
   )
 }

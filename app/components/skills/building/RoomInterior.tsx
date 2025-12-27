@@ -117,7 +117,12 @@ export default function RoomInterior({
       <mesh
         position={[0, 1.5, roomSize / 2 - 0.1]}
         onClick={onExit}
-        cursor="pointer"
+        onPointerOver={() => {
+          document.body.style.cursor = 'pointer'
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'default'
+        }}
       >
         <boxGeometry args={[2, 3, 0.2]} />
         <meshStandardMaterial
