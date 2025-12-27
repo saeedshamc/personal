@@ -1,77 +1,31 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { skills } from '@/data/skills'
-import Card from '../components/ui/Card'
-
-const categoryColors: Record<string, string> = {
-  frontend: 'from-blue-500 to-cyan-500',
-  backend: 'from-purple-500 to-pink-500',
-  mobile: 'from-green-500 to-emerald-500',
-  tools: 'from-yellow-500 to-orange-500',
-  security: 'from-red-500 to-rose-500',
-  database: 'from-indigo-500 to-blue-500',
-}
+import Link from 'next/link'
 
 export default function Skills() {
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-      },
-    },
-  }
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.5,
-      },
-    },
-  }
-
   return (
-    <section id="skills" className="py-20 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-16"
-        >
+    <section
+      id="skills"
+      className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 pointer-events-none"
+    >
+      <div className="max-w-7xl mx-auto z-10 pointer-events-auto">
+        <div className="bg-dark-900/60 backdrop-blur-md border border-primary-500/30 rounded-2xl p-8 md:p-12 shadow-2xl text-center">
           <h2 className="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-primary-400 to-primary-600 bg-clip-text text-transparent">
             Skills & Technologies
           </h2>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-            Technologies and tools I work with to build amazing applications
+          <p className="text-gray-400 text-lg max-w-2xl mx-auto mb-8">
+            Explore each skill in a dedicated 3D room. Walk through different rooms and discover detailed information.
           </p>
-        </motion.div>
-
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"
-        >
-          {skills.map((skill, index) => (
-            <motion.div key={skill.name} variants={itemVariants}>
-              <Card hover className="text-center">
-                <div
-                  className={`inline-block px-4 py-2 rounded-lg bg-gradient-to-r ${categoryColors[skill.category]} text-white font-semibold text-sm transition-transform hover:scale-110`}
-                >
-                  {skill.name}
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
+          <Link
+            href="/skills"
+            className="inline-block px-8 py-4 bg-gradient-to-r from-primary-600 to-primary-500 text-white rounded-lg font-semibold text-lg hover:from-primary-700 hover:to-primary-600 transition-all hover:shadow-lg hover:shadow-primary-500/50 transform hover:scale-105"
+          >
+            🏠 Enter 3D Skills Rooms
+          </Link>
+          <div className="mt-6 text-sm text-gray-500">
+            💡 Use mouse to rotate, scroll to navigate between rooms
+          </div>
+        </div>
       </div>
     </section>
   )
