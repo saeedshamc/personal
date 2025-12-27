@@ -59,4 +59,3 @@ export const defaultMetadata: Metadata = {
     // yandex: 'your-yandex-verification-code',
   },
 }
-

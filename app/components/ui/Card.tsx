@@ -17,4 +17,3 @@ export default function Card({ children, className = '', hover = false }: CardPr
     <div className={`${baseStyles} ${hoverStyles} ${className}`}>{children}</div>
   )
 }
-
