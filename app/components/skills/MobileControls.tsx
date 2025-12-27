@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion } from 'framer-motion'
 
 interface MobileControlsProps {
@@ -13,9 +13,20 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
   const [joystickPosition, setJoystickPosition] = useState({ x: 0, y: 0 })
   const joystickRef = useRef<HTMLDivElement>(null)
   const joystickCenterRef = useRef({ x: 0, y: 0 })
+  
+  // Refs for movement buttons
+  const forwardRef = useRef<HTMLButtonElement>(null)
+  const backwardRef = useRef<HTMLButtonElement>(null)
+  const leftRef = useRef<HTMLButtonElement>(null)
+  const rightRef = useRef<HTMLButtonElement>(null)
+  const movementContainerRef = useRef<HTMLDivElement>(null)
+  
+  // Track active buttons
+  const activeButtonsRef = useRef<Set<string>>(new Set())
 
-  const handleJoystickStart = (e: React.TouchEvent | React.MouseEvent) => {
+  const handleJoystickStart = useCallback((e: TouchEvent | MouseEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     if (joystickRef.current) {
       const rect = joystickRef.current.getBoundingClientRect()
       joystickCenterRef.current = {
@@ -25,21 +36,26 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
       setIsJoystickActive(true)
       updateJoystick(e)
     }
-  }
+  }, [])
 
-  const handleJoystickMove = (e: React.TouchEvent | React.MouseEvent) => {
+  const handleJoystickMove = useCallback((e: TouchEvent | MouseEvent) => {
     if (!isJoystickActive) return
     e.preventDefault()
+    e.stopPropagation()
     updateJoystick(e)
-  }
+  }, [isJoystickActive])
 
-  const handleJoystickEnd = () => {
+  const handleJoystickEnd = useCallback((e?: TouchEvent | MouseEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
     setIsJoystickActive(false)
     setJoystickPosition({ x: 0, y: 0 })
     onRotate(0, 0)
-  }
+  }, [onRotate])
 
-  const updateJoystick = (e: React.TouchEvent | React.MouseEvent) => {
+  const updateJoystick = (e: TouchEvent | MouseEvent) => {
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
 
@@ -47,13 +63,12 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
     const deltaY = clientY - joystickCenterRef.current.y
 
     const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
-    const maxDistance = 40 // محدودیت بیشتر برای joystick (مثل موس)
+    const maxDistance = 40
 
     let normalizedX = 0
     let normalizedY = 0
 
     if (distance > maxDistance) {
-      // محدود کردن به دایره - مثل محدودیت موس
       const angle = Math.atan2(deltaY, deltaX)
       normalizedX = Math.cos(angle) * maxDistance
       normalizedY = Math.sin(angle) * maxDistance
@@ -64,114 +79,307 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
       setJoystickPosition({ x: deltaX, y: deltaY })
     }
 
-    // نرمالایز کردن به -1 تا 1 (مثل حرکت موس)
     const normalizedDeltaX = normalizedX / maxDistance
     const normalizedDeltaY = normalizedY / maxDistance
-
-    // اعمال چرخش: deltaX برای چرخش افقی (چپ/راست)، deltaY برای چرخش عمودی (بالا/پایین)
-    // سرعت چرخش به اندازه اولیه (با محدودیت‌های کنترلی)
-    const rotationSpeed = 8.0 // سرعت اولیه با محدودیت‌های کنترلی
+    const rotationSpeed = 8.0
     onRotate(normalizedDeltaX * rotationSpeed, normalizedDeltaY * rotationSpeed)
   }
+
+  // Handle button press/release
+  const handleButtonStart = useCallback((direction: 'forward' | 'backward' | 'left' | 'right', e: TouchEvent | MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!activeButtonsRef.current.has(direction)) {
+      activeButtonsRef.current.add(direction)
+      onMove(direction, true)
+    }
+  }, [onMove])
+
+  const handleButtonEnd = useCallback((direction: 'forward' | 'backward' | 'left' | 'right', e?: TouchEvent | MouseEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    if (activeButtonsRef.current.has(direction)) {
+      activeButtonsRef.current.delete(direction)
+      onMove(direction, false)
+    }
+  }, [onMove])
+
+  // Setup joystick event listeners
+  useEffect(() => {
+    const joystick = joystickRef.current
+    if (!joystick) return
+
+    const handleTouchStart = (e: TouchEvent) => handleJoystickStart(e)
+    const handleTouchMove = (e: TouchEvent) => handleJoystickMove(e)
+    const handleTouchEnd = (e: TouchEvent) => handleJoystickEnd(e)
+    const handleMouseDown = (e: MouseEvent) => handleJoystickStart(e)
+    const handleMouseMove = (e: MouseEvent) => handleJoystickMove(e)
+    const handleMouseUp = (e: MouseEvent) => handleJoystickEnd(e)
+
+    joystick.addEventListener('touchstart', handleTouchStart, { passive: false })
+    joystick.addEventListener('touchmove', handleTouchMove, { passive: false })
+    joystick.addEventListener('touchend', handleTouchEnd, { passive: false })
+    joystick.addEventListener('touchcancel', handleTouchEnd, { passive: false })
+    joystick.addEventListener('mousedown', handleMouseDown)
+    document.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('mouseup', handleMouseUp)
+
+    return () => {
+      joystick.removeEventListener('touchstart', handleTouchStart)
+      joystick.removeEventListener('touchmove', handleTouchMove)
+      joystick.removeEventListener('touchend', handleTouchEnd)
+      joystick.removeEventListener('touchcancel', handleTouchEnd)
+      joystick.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [handleJoystickStart, handleJoystickMove, handleJoystickEnd])
+
+  // Setup button event listeners
+  useEffect(() => {
+    const setupButton = (
+      ref: React.RefObject<HTMLButtonElement>,
+      direction: 'forward' | 'backward' | 'left' | 'right'
+    ) => {
+      const button = ref.current
+      if (!button) return
+
+      const handleTouchStart = (e: TouchEvent) => handleButtonStart(direction, e)
+      const handleTouchEnd = (e: TouchEvent) => handleButtonEnd(direction, e)
+      const handleMouseDown = (e: MouseEvent) => handleButtonStart(direction, e)
+      const handleMouseUp = (e: MouseEvent) => handleButtonEnd(direction, e)
+
+      button.addEventListener('touchstart', handleTouchStart, { passive: false })
+      button.addEventListener('touchend', handleTouchEnd, { passive: false })
+      button.addEventListener('touchcancel', handleTouchEnd, { passive: false })
+      button.addEventListener('mousedown', handleMouseDown)
+      button.addEventListener('mouseup', handleMouseUp)
+      button.addEventListener('mouseleave', handleMouseUp)
+
+      return () => {
+        button.removeEventListener('touchstart', handleTouchStart)
+        button.removeEventListener('touchend', handleTouchEnd)
+        button.removeEventListener('touchcancel', handleTouchEnd)
+        button.removeEventListener('mousedown', handleMouseDown)
+        button.removeEventListener('mouseup', handleMouseUp)
+        button.removeEventListener('mouseleave', handleMouseUp)
+      }
+    }
+
+    const cleanup1 = setupButton(forwardRef, 'forward')
+    const cleanup2 = setupButton(backwardRef, 'backward')
+    const cleanup3 = setupButton(leftRef, 'left')
+    const cleanup4 = setupButton(rightRef, 'right')
+
+    return () => {
+      cleanup1?.()
+      cleanup2?.()
+      cleanup3?.()
+      cleanup4?.()
+      // Cleanup all active buttons
+      activeButtonsRef.current.forEach(direction => {
+        onMove(direction as 'forward' | 'backward' | 'left' | 'right', false)
+      })
+      activeButtonsRef.current.clear()
+    }
+  }, [handleButtonStart, handleButtonEnd, onMove])
+
+  // Fixed dimensions
+  const movementBoxSize = 160 // 160px x 160px square box for movement buttons
+  const buttonSize = 48 // 48px buttons
+  const joystickSize = 96 // 96px joystick
+  const padding = 20 // 20px padding from screen edges
 
   return (
     <>
       {/* Joystick for camera rotation - Bottom Left */}
-      <div className="absolute bottom-24 left-6 pointer-events-auto">
+      <div
+        className="pointer-events-auto"
+        style={{
+          position: 'fixed',
+          left: `${padding}px`,
+          bottom: `${padding}px`,
+          width: `${joystickSize}px`,
+          height: `${joystickSize}px`,
+          touchAction: 'none',
+          userSelect: 'none',
+          zIndex: 1000,
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+        }}
+      >
         <div
           ref={joystickRef}
-          className="relative w-24 h-24 rounded-full bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50"
-          onTouchStart={handleJoystickStart}
-          onTouchMove={handleJoystickMove}
-          onTouchEnd={handleJoystickEnd}
-          onMouseDown={handleJoystickStart}
-          onMouseMove={handleJoystickMove}
-          onMouseUp={handleJoystickEnd}
-          onMouseLeave={handleJoystickEnd}
+          className="relative w-full h-full rounded-full bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50"
+          style={{
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+            width: '100%',
+            height: '100%',
+          }}
         >
           {/* Joystick Handle */}
           <motion.div
-            className="absolute w-12 h-12 rounded-full bg-primary-500/80 border-2 border-primary-400"
+            className="absolute rounded-full bg-primary-500/80 border-2 border-primary-400 pointer-events-none"
             style={{
               left: '50%',
               top: '50%',
-              x: joystickPosition.x - 24,
-              y: joystickPosition.y - 24,
+              width: `${joystickSize / 2}px`,
+              height: `${joystickSize / 2}px`,
+              x: joystickPosition.x - joystickSize / 4,
+              y: joystickPosition.y - joystickSize / 4,
             }}
             animate={{
               scale: isJoystickActive ? 1.2 : 1,
             }}
           />
           {/* Center dot */}
-          <div className="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-primary-400/50" />
+          <div
+            className="absolute rounded-full bg-primary-400/50 pointer-events-none"
+            style={{
+              left: '50%',
+              top: '50%',
+              width: '8px',
+              height: '8px',
+              transform: 'translate(-50%, -50%)',
+            }}
+          />
         </div>
       </div>
 
-      {/* Movement Buttons - Bottom Right */}
-      <div className="absolute bottom-24 right-6 pointer-events-auto">
-        <div className="relative w-32 h-32">
-          {/* Forward Button */}
-          <motion.button
-            className="absolute top-0 left-1/2 transform -translate-x-1/2 w-12 h-12 rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
-            whileTap={{ scale: 0.9 }}
-            onTouchStart={() => onMove('forward', true)}
-            onTouchEnd={() => onMove('forward', false)}
-            onMouseDown={() => onMove('forward', true)}
-            onMouseUp={() => onMove('forward', false)}
-            onMouseLeave={() => onMove('forward', false)}
+      {/* Movement Buttons Container - Bottom Right */}
+      <div
+        ref={movementContainerRef}
+        className="pointer-events-auto"
+        style={{
+          position: 'fixed',
+          right: `${padding}px`,
+          bottom: `${padding}px`,
+          width: `${movementBoxSize}px`,
+          height: `${movementBoxSize}px`,
+          touchAction: 'none',
+          userSelect: 'none',
+          zIndex: 1000,
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+        }}
+      >
+        {/* Forward Button - Top Center */}
+        <motion.button
+          ref={forwardRef}
+          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          style={{
+            top: '0px',
+            left: '50%',
+            marginLeft: `-${buttonSize / 2}px`,
+            width: `${buttonSize}px`,
+            height: `${buttonSize}px`,
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+          }}
+          whileTap={{ scale: 0.9 }}
+        >
+          <svg
+            className="pointer-events-none"
+            style={{ width: '24px', height: '24px' }}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-            </svg>
-          </motion.button>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+          </svg>
+        </motion.button>
 
-          {/* Backward Button */}
-          <motion.button
-            className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-12 h-12 rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
-            whileTap={{ scale: 0.9 }}
-            onTouchStart={() => onMove('backward', true)}
-            onTouchEnd={() => onMove('backward', false)}
-            onMouseDown={() => onMove('backward', true)}
-            onMouseUp={() => onMove('backward', false)}
-            onMouseLeave={() => onMove('backward', false)}
+        {/* Backward Button - Bottom Center */}
+        <motion.button
+          ref={backwardRef}
+          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          style={{
+            bottom: '0px',
+            left: '50%',
+            marginLeft: `-${buttonSize / 2}px`,
+            width: `${buttonSize}px`,
+            height: `${buttonSize}px`,
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+          }}
+          whileTap={{ scale: 0.9 }}
+        >
+          <svg
+            className="pointer-events-none"
+            style={{ width: '24px', height: '24px' }}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </motion.button>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </motion.button>
 
-          {/* Left Button */}
-          <motion.button
-            className="absolute left-0 top-1/2 transform -translate-y-1/2 w-12 h-12 rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
-            whileTap={{ scale: 0.9 }}
-            onTouchStart={() => onMove('left', true)}
-            onTouchEnd={() => onMove('left', false)}
-            onMouseDown={() => onMove('left', true)}
-            onMouseUp={() => onMove('left', false)}
-            onMouseLeave={() => onMove('left', false)}
+        {/* Left Button - Left Center */}
+        <motion.button
+          ref={leftRef}
+          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          style={{
+            left: '0px',
+            top: '50%',
+            marginTop: `-${buttonSize / 2}px`,
+            width: `${buttonSize}px`,
+            height: `${buttonSize}px`,
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+          }}
+          whileTap={{ scale: 0.9 }}
+        >
+          <svg
+            className="pointer-events-none"
+            style={{ width: '24px', height: '24px' }}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </motion.button>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+        </motion.button>
 
-          {/* Right Button */}
-          <motion.button
-            className="absolute right-0 top-1/2 transform -translate-y-1/2 w-12 h-12 rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
-            whileTap={{ scale: 0.9 }}
-            onTouchStart={() => onMove('right', true)}
-            onTouchEnd={() => onMove('right', false)}
-            onMouseDown={() => onMove('right', true)}
-            onMouseUp={() => onMove('right', false)}
-            onMouseLeave={() => onMove('right', false)}
+        {/* Right Button - Right Center */}
+        <motion.button
+          ref={rightRef}
+          className="absolute rounded-lg bg-dark-800/80 backdrop-blur-md border-2 border-primary-500/50 text-primary-400 flex items-center justify-center"
+          style={{
+            right: '0px',
+            top: '50%',
+            marginTop: `-${buttonSize / 2}px`,
+            width: `${buttonSize}px`,
+            height: `${buttonSize}px`,
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            WebkitTouchCallout: 'none',
+          }}
+          whileTap={{ scale: 0.9 }}
+        >
+          <svg
+            className="pointer-events-none"
+            style={{ width: '24px', height: '24px' }}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </motion.button>
-        </div>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </motion.button>
       </div>
     </>
   )
 }
-
