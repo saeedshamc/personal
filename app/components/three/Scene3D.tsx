@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera, OrbitControls } from '@react-three/drei'
+import TroikaTextConfigProvider from './TroikaTextConfigProvider'
 import MainCorridor from './corridor/MainCorridor'
 import Hero3DRoom from './corridor/Hero3DRoom'
 
@@ -20,6 +21,7 @@ export default function Scene3D() {
 
   return (
     <div className="fixed inset-0 -z-10">
+      <TroikaTextConfigProvider>
       <Canvas gl={{ alpha: true, antialias: true }} dpr={[1, 2]}>
         <PerspectiveCamera makeDefault position={[0, 1.6, 0]} fov={75} />
         <ambientLight intensity={0.5} />
@@ -48,6 +50,7 @@ export default function Scene3D() {
           </group>
         </Suspense>
       </Canvas>
+      </TroikaTextConfigProvider>
     </div>
   )
 }

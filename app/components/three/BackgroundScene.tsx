@@ -4,6 +4,7 @@ import { useRef, useMemo, useEffect, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Text, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import TroikaTextConfigProvider from './TroikaTextConfigProvider'
 
 // Code symbols to display
 const CODE_SYMBOLS = ['<', '/', '>', '{', '}', '(', ')', ';', '=', '=>', 'const', 'let', 'var', 'function', 'return']
@@ -117,6 +118,7 @@ export default function BackgroundScene() {
 
   return (
     <div className="fixed inset-0 -z-10">
+      <TroikaTextConfigProvider>
       <Canvas
         camera={{ position: [0, 0, 10], fov: 75 }}
         gl={{ alpha: true, antialias: true }}
@@ -152,6 +154,7 @@ export default function BackgroundScene() {
           minPolarAngle={Math.PI / 2}
         />
       </Canvas>
+      </TroikaTextConfigProvider>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import Building3D from './Building3D'
 import BuildingUI from './BuildingUI'
 import FirstPersonControls, { FirstPersonControlsRef } from './FirstPersonControls'
 import MobileControlsWrapper from './MobileControlsWrapper'
+import TroikaTextConfigProvider from '../three/TroikaTextConfigProvider'
 
 export type ViewMode = 'corridor' | 'room'
 export type MovementMode = 'walking' | 'flying'
@@ -63,6 +64,7 @@ export default function Skills3DExperience() {
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-dark-900">
       {/* 3D Canvas */}
+      <TroikaTextConfigProvider>
       <Canvas
         gl={{ alpha: true, antialias: true }}
         dpr={[1, 2]}
@@ -81,10 +83,12 @@ export default function Skills3DExperience() {
         <Suspense fallback={null}>
           {viewMode === 'corridor' ? (
             <>
-              {/* First Person Controls for walking in corridor */}
               <FirstPersonControls 
                 ref={controlsRef}
                 onMobileRotate={isMobile ? () => {} : undefined}
+                floorY={0}
+                staircases={[]}
+                totalFloors={0}
               />
             </>
           ) : (
@@ -106,6 +110,7 @@ export default function Skills3DExperience() {
           />
         </Suspense>
       </Canvas>
+      </TroikaTextConfigProvider>
 
       {/* UI Overlay */}
       <BuildingUI
