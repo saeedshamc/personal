@@ -124,17 +124,17 @@ export default function Floor({
 
       {/* Modern Floor Tile Grid / Inset Borders */}
       {isCurrentFloor && (
-        <group position={[0, 0.015, 0]}>
+        <group position={[0, 0.02, 0]}>
           {Array.from({ length: 15 }).map((_, i) => (
             <mesh key={`h-${i}`} position={[0, 0, -FLOOR_DEPTH / 2 + i * 2]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[FLOOR_WIDTH, 0.02]} />
-              <meshBasicMaterial color="#334155" transparent opacity={0.25} />
+              <meshBasicMaterial color="#334155" transparent opacity={0.25} depthWrite={false} />
             </mesh>
           ))}
           {Array.from({ length: 15 }).map((_, i) => (
             <mesh key={`v-${i}`} position={[-FLOOR_WIDTH / 2 + i * 2, 0, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}>
               <planeGeometry args={[FLOOR_DEPTH, 0.02]} />
-              <meshBasicMaterial color="#334155" transparent opacity={0.25} />
+              <meshBasicMaterial color="#334155" transparent opacity={0.25} depthWrite={false} />
             </mesh>
           ))}
         </group>
