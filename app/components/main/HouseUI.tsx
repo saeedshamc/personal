@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CameraMode } from './Main3DExperience'
+import { CameraMode, TimeOfDay } from './Main3DExperience'
 import { Project } from '@/data/projects'
 import { playClickSound } from '@/lib/audio'
 
@@ -18,6 +18,8 @@ interface HouseUIProps {
   viewMode: 'corridor' | 'room'
   cameraMode: CameraMode
   onCameraModeChange: (mode: CameraMode) => void
+  timeOfDay: TimeOfDay
+  onTimeOfDayChange: (tod: TimeOfDay) => void
   onExitRoom: () => void
   onChangeFloor: (floor: number) => void
   selectedProject: Project | null
@@ -34,6 +36,8 @@ export default function HouseUI({
   viewMode,
   cameraMode,
   onCameraModeChange,
+  timeOfDay,
+  onTimeOfDayChange,
   onExitRoom,
   onChangeFloor,
   selectedProject,
@@ -106,7 +110,7 @@ export default function HouseUI({
         className={`fixed left-1/2 -translate-x-1/2 z-30 transition-all duration-300 pointer-events-auto flex flex-col items-center ${
           isDockCollapsed ? 'bottom-0 translate-y-[calc(100%-28px)]' : 'bottom-4'
         }`}
-        style={{ width: 'min(940px, 94vw)' }}
+        style={{ width: 'min(980px, 96vw)' }}
       >
         {/* Dock Collapse / Expand Handle */}
         <button
@@ -120,22 +124,22 @@ export default function HouseUI({
         </button>
 
         {/* Main Glassmorphic Dock Container */}
-        <div className="w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 shadow-2xl backdrop-blur-lg flex flex-wrap items-center justify-between gap-4">
+        <div className="w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 shadow-2xl backdrop-blur-lg flex flex-wrap items-center justify-between gap-3">
           {/* 1. Camera View Presets */}
-          <div className="flex items-center gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
-            <span className="text-[11px] text-slate-400 px-2 font-medium">زاویه دوربین:</span>
+          <div className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+            <span className="text-[11px] text-slate-400 px-2 font-medium">دوربین:</span>
             {[
               { id: 'first-person', label: '🚶 اول‌شخص' },
-              { id: 'orbit-exterior', label: '🏢 ماکت شهر' },
-              { id: 'orbit-floor', label: '🔍 بازرسی طبقه' },
-              { id: 'city-skyline', label: '🌆 افق شهر' },
+              { id: 'orbit-exterior', label: '🏢 ماکت' },
+              { id: 'orbit-floor', label: '🔍 طبقه' },
+              { id: 'city-skyline', label: '🌆 افق' },
             ].map((cam) => {
               const active = cameraMode === cam.id
               return (
                 <button
                   key={cam.id}
                   onClick={() => onCameraModeChange(cam.id as CameraMode)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                     active
                       ? 'bg-sky-600 text-white shadow-md'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -147,22 +151,46 @@ export default function HouseUI({
             })}
           </div>
 
-          {/* 2. Quick Floor Elevator */}
+          {/* 2. Time of Day (Day/Sunset/Night/Auto) */}
           <div className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
-            <span className="text-[11px] text-slate-400 px-2 font-medium">آسانسور طبقات:</span>
-            {/* Lobby button */}
+            <span className="text-[11px] text-slate-400 px-2 font-medium">زمان:</span>
+            {[
+              { id: 'day', label: '☀️ روز' },
+              { id: 'sunset', label: '🌅 غروب' },
+              { id: 'night', label: '🌙 شب' },
+              { id: 'auto', label: '⏱️ چرخه' },
+            ].map((tod) => {
+              const active = timeOfDay === tod.id
+              return (
+                <button
+                  key={tod.id}
+                  onClick={() => onTimeOfDayChange(tod.id as TimeOfDay)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-amber-600 text-white shadow-md'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  {tod.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* 3. Quick Floor Elevator */}
+          <div className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+            <span className="text-[11px] text-slate-400 px-1 font-medium">طبقه:</span>
             <button
               onClick={() => onChangeFloor(0)}
-              className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+              className={`w-7 h-7 rounded-lg text-xs font-bold transition-all ${
                 currentFloor === 0
                   ? 'bg-sky-500 text-white ring-2 ring-sky-300'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
-              title="همکف • لابی و کافی‌بار"
+              title="همکف • لابی"
             >
               L
             </button>
-            {/* Floor buttons */}
             {sections.map((sec, idx) => {
               const fNum = idx + 1
               const active = currentFloor === fNum
@@ -170,7 +198,7 @@ export default function HouseUI({
                 <button
                   key={sec.id}
                   onClick={() => onChangeFloor(fNum)}
-                  className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                  className={`w-7 h-7 rounded-lg text-xs font-bold transition-all ${
                     active
                       ? 'bg-sky-500 text-white ring-2 ring-sky-300'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -183,13 +211,13 @@ export default function HouseUI({
             })}
           </div>
 
-          {/* 3. Exit Room Button (if inside a room) */}
+          {/* 4. Exit Room Button */}
           {viewMode === 'room' && (
             <button
               onClick={onExitRoom}
-              className="bg-rose-600 hover:bg-rose-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors shadow-md"
+              className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition-colors shadow-md"
             >
-              خروج از اتاق
+              خروج
             </button>
           )}
         </div>
@@ -319,23 +347,19 @@ export default function HouseUI({
             <div className="space-y-3 text-xs text-slate-300 leading-relaxed mb-6">
               <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
                 <span>کلیدهای <span className="text-sky-400 font-bold">W, A, S, D</span> یا کلیدهای جهت‌نما</span>
-                <span className="text-slate-400">حرکت در طبقات و راهرو</span>
+                <span className="text-slate-400">حرکت با انیمیشن طبیعی راه رفتن</span>
               </div>
               <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
                 <span><span className="text-sky-400 font-bold">کلیک چپ ماوس</span> روی صفحه</span>
                 <span className="text-slate-400">قفل دوربین و نگاه کردن به اطراف</span>
               </div>
               <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span>دکمه‌های <span className="text-amber-400 font-bold">زمان (روز/غروب/شب/چرخه)</span></span>
+                <span className="text-slate-400">تغییر پویای نورپردازی محیط</span>
+              </div>
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
                 <span>کلید <span className="text-sky-400 font-bold">Space</span></span>
                 <span className="text-slate-400">پرش و بالا رفتن از پله‌ها</span>
-              </div>
-              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
-                <span>کلید <span className="text-sky-400 font-bold">Esc</span></span>
-                <span className="text-slate-400">آزاد کردن ماوس از حالت دید</span>
-              </div>
-              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
-                <span>کلیک روی <span className="text-sky-400 font-bold">اکسسوری‌ها</span></span>
-                <span className="text-slate-400">دستگاه قهوه، کامپیوتر، تلسکوپ و پروژه‌ها</span>
               </div>
             </div>
 

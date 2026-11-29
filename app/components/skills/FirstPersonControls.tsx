@@ -45,6 +45,7 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
     const controlsRef = useRef<any>(null)
     const mobileRotationRef = useRef({ x: 0, y: 0 })
     const lastFloorRef = useRef(0)
+    const walkTimerRef = useRef(0)
 
     const cameraHeight = 1.6
     const moveSpeed = 4.5
@@ -84,7 +85,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
       const walkwayEndX = walkwayStartX + 4
       const walkwayHalfWidth = 1.5
 
-      // فقط راه‌پله‌ای را در نظر بگیر که ارتفاع دوربین در محدودهٔ آن است (تا از طبقه اول بالاتر بتوان رفت)
       const relevantStaircases = staircases.filter((stair) => {
         const [ , sy ] = stair.position
         return cameraY >= sy - 0.8 && cameraY <= sy + FLOOR_HEIGHT + 0.8
@@ -95,7 +95,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
         const localX = x - sx
         const localZ = z - sz
 
-        // First flight: جهت +X
         if (
           localX >= -margin &&
           localX <= flightLength + margin &&
@@ -107,7 +106,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
           return { height: stairHeight, onStairs: true, currentFloor: staircase.fromFloor }
         }
 
-        // Landing
         const landingX1 = flightLength - margin
         const landingX2 = flightLength + LANDING_SIZE + margin
         const landingZ1 = -LANDING_SIZE - margin
@@ -121,7 +119,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
           return { height: sy + HALF_FLOOR_HEIGHT, onStairs: true, currentFloor: staircase.fromFloor }
         }
 
-        // Second flight: جهت -Z
         const flight2CenterX = flightLength + LANDING_SIZE / 2 - STAIR_WIDTH / 2
         const flight2StartZ = -LANDING_SIZE
         if (
@@ -138,7 +135,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
         }
       }
 
-      // راهروی اتصال (walkway)
       if (
         x >= walkwayStartX - margin &&
         x <= walkwayEndX + margin &&
@@ -228,32 +224,17 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
       const isMobile = onMobileRotate !== undefined
       if (controlsRef.current && !controlsRef.current.isLocked && !isMobile) return
 
-      const euler = new THREE.Euler(0, 0, 0, 'YXZ')
-      euler.setFromQuaternion(camera.quaternion)
-
       direction.current.set(0, 0, 0)
 
-      if (moveForward.current) {
-        direction.current.z -= 1
-      }
-      if (moveBackward.current) {
-        direction.current.z += 1
-      }
-      if (moveLeft.current) {
-        direction.current.x -= 1
-      }
-      if (moveRight.current) {
-        direction.current.x += 1
-      }
+      if (moveForward.current) direction.current.z -= 1
+      if (moveBackward.current) direction.current.z += 1
+      if (moveLeft.current) direction.current.x -= 1
+      if (moveRight.current) direction.current.x += 1
 
       direction.current.normalize()
 
       const moveVector = new THREE.Vector3()
-      moveVector.set(
-        direction.current.x,
-        0,
-        direction.current.z
-      )
+      moveVector.set(direction.current.x, 0, direction.current.z)
       moveVector.applyQuaternion(camera.quaternion)
       moveVector.y = 0
       moveVector.normalize()
@@ -267,9 +248,6 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
       let clampedX = newX
       let clampedZ = newZ
 
-      // Room bounds: [-13.2 to 13.2 on X and Z]
-      // Walkway doorway on East wall: x from 12.8 to 18.5, |z| <= 1.3
-      // Staircase tower: x from 15.5 to 22.5, z from -6.8 to 1.8
       if (clampedX > 13.2) {
         if (clampedX < 16.0 && Math.abs(clampedZ) > 1.3) {
           clampedX = 13.2
@@ -286,11 +264,20 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
       
       const targetGroundLevel = groundHeight + cameraHeight
 
+      // Immersive Natural Walking Animation (Head Bobbing)
+      const isMoving = moveForward.current || moveBackward.current || moveLeft.current || moveRight.current
+      if (isMoving) {
+        walkTimerRef.current += delta * 12
+      } else {
+        walkTimerRef.current = 0
+      }
+      const headBob = isMoving ? Math.sin(walkTimerRef.current) * 0.07 : 0
+
       camera.position.x = clampedX
       camera.position.z = clampedZ
 
       if (onStairs) {
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetGroundLevel, 0.35)
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetGroundLevel + headBob, 0.35)
         velocity.current.y = 0
         canJump.current = true
       } else {
@@ -298,8 +285,8 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
         velocity.current.y = Math.max(velocity.current.y, -50)
         camera.position.y += velocity.current.y * delta
 
-        if (camera.position.y < targetGroundLevel) {
-          camera.position.y = targetGroundLevel
+        if (camera.position.y < targetGroundLevel + headBob) {
+          camera.position.y = targetGroundLevel + headBob
           velocity.current.y = 0
           canJump.current = true
         }

@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useState, useEffect, useRef, useMemo } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import House3D from '../house/House3D'
@@ -14,6 +14,7 @@ import { playChimeSound, playClickSound } from '@/lib/audio'
 
 export type ViewMode = 'corridor' | 'room'
 export type CameraMode = 'first-person' | 'orbit-exterior' | 'orbit-floor' | 'city-skyline'
+export type TimeOfDay = 'day' | 'sunset' | 'night' | 'auto'
 
 export const sections = [
   { id: 'skills', name: 'مهارت‌ها (Skills)', category: 'main' },
@@ -32,6 +33,7 @@ export default function Main3DExperience() {
   const [currentRoomIndex, setCurrentRoomIndex] = useState<number | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>('corridor')
   const [cameraMode, setCameraMode] = useState<CameraMode>('first-person')
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('night')
   const [isMobile, setIsMobile] = useState(false)
   const controlsRef = useRef<FirstPersonControlsRef>(null)
 
@@ -193,11 +195,8 @@ export default function Main3DExperience() {
             fov={70}
           />
 
-          {/* Studio & Ambient Lighting Rig */}
-          <ambientLight intensity={0.45} />
-          <directionalLight position={[30, 45, 25]} intensity={1.2} color="#ffffff" castShadow />
-          <directionalLight position={[-30, 20, -25]} intensity={0.6} color="#38bdf8" />
-          <pointLight position={[0, currentFloor * FLOOR_HEIGHT + 4, 0]} intensity={0.5} color="#fef08a" />
+          {/* Time of Day Lighting Rig Manager */}
+          <SceneLighting timeOfDay={timeOfDay} currentFloor={currentFloor} />
 
           <Suspense fallback={null}>
             {/* Camera Controls Selection */}
@@ -273,6 +272,20 @@ export default function Main3DExperience() {
           playClickSound()
           setCameraMode(mode)
         }}
+        timeOfDay={timeOfDay}
+        onTimeOfDayChange={(tod) => {
+          playClickSound()
+          setTimeOfDay(tod)
+          showToast(
+            tod === 'day'
+              ? '☀️ حالت روز فعال شد (روشنایی کامل)'
+              : tod === 'sunset'
+              ? '🌅 حالت غروب آفتاب فعال شد (طلایی)'
+              : tod === 'night'
+              ? '🌙 حالت شب و آسمان پرستاره فعال شد'
+              : '⏱️ حالت چرخه خودکار شبانه‌روز فعال شد'
+          )
+        }}
         onExitRoom={exitRoom}
         onChangeFloor={changeFloor}
         selectedProject={selectedProject}
@@ -290,5 +303,56 @@ export default function Main3DExperience() {
         />
       )}
     </div>
+  )
+}
+
+// Scene Lighting Component reacting to Time of Day & Auto Cycle
+function SceneLighting({ timeOfDay, currentFloor }: { timeOfDay: TimeOfDay; currentFloor: number }) {
+  const ambRef = useRef<THREE.AmbientLight>(null)
+  const dirRef = useRef<THREE.DirectionalLight>(null)
+  const pointRef = useRef<THREE.PointLight>(null)
+
+  useFrame((state) => {
+    let effectiveTOD = timeOfDay
+    if (timeOfDay === 'auto') {
+      const t = (state.clock.elapsedTime * 0.05) % 3
+      if (t < 1) effectiveTOD = 'day'
+      else if (t < 2) effectiveTOD = 'sunset'
+      else effectiveTOD = 'night'
+    }
+
+    if (ambRef.current && dirRef.current && pointRef.current) {
+      if (effectiveTOD === 'day') {
+        ambRef.current.color.set('#ffffff')
+        ambRef.current.intensity = 0.7
+        dirRef.current.color.set('#fffbeb')
+        dirRef.current.intensity = 1.4
+        dirRef.current.position.set(30, 50, 25)
+        pointRef.current.intensity = 0.4
+      } else if (effectiveTOD === 'sunset') {
+        ambRef.current.color.set('#fed7aa')
+        ambRef.current.intensity = 0.5
+        dirRef.current.color.set('#f97316')
+        dirRef.current.intensity = 1.1
+        dirRef.current.position.set(50, 15, 25)
+        pointRef.current.intensity = 0.6
+      } else {
+        // night
+        ambRef.current.color.set('#1e293b')
+        ambRef.current.intensity = 0.3
+        dirRef.current.color.set('#38bdf8')
+        dirRef.current.intensity = 0.5
+        dirRef.current.position.set(-30, 40, -25)
+        pointRef.current.intensity = 0.9
+      }
+    }
+  })
+
+  return (
+    <>
+      <ambientLight ref={ambRef} intensity={0.5} />
+      <directionalLight ref={dirRef} position={[30, 45, 25]} intensity={1.2} castShadow />
+      <pointLight ref={pointRef} position={[0, currentFloor * FLOOR_HEIGHT + 4, 0]} intensity={0.6} color="#fef08a" distance={15} />
+    </>
   )
 }
