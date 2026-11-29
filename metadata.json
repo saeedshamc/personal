@@ -1,0 +1,8 @@
+{
+  "name": "Saeed's 3D Portfolio",
+  "description": "Interactive 3D architectural portfolio showcasing software engineering skills, experience, and projects in a walkable 3D environment.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

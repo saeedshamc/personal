@@ -24,38 +24,7 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
   // Track active buttons
   const activeButtonsRef = useRef<Set<string>>(new Set())
 
-  const handleJoystickStart = useCallback((e: TouchEvent | MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (joystickRef.current) {
-      const rect = joystickRef.current.getBoundingClientRect()
-      joystickCenterRef.current = {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      }
-      setIsJoystickActive(true)
-      updateJoystick(e)
-    }
-  }, [])
-
-  const handleJoystickMove = useCallback((e: TouchEvent | MouseEvent) => {
-    if (!isJoystickActive) return
-    e.preventDefault()
-    e.stopPropagation()
-    updateJoystick(e)
-  }, [isJoystickActive])
-
-  const handleJoystickEnd = useCallback((e?: TouchEvent | MouseEvent) => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    setIsJoystickActive(false)
-    setJoystickPosition({ x: 0, y: 0 })
-    onRotate(0, 0)
-  }, [onRotate])
-
-  const updateJoystick = (e: TouchEvent | MouseEvent) => {
+  const updateJoystick = useCallback((e: TouchEvent | MouseEvent) => {
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
 
@@ -83,7 +52,38 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
     const normalizedDeltaY = normalizedY / maxDistance
     const rotationSpeed = 8.0
     onRotate(normalizedDeltaX * rotationSpeed, normalizedDeltaY * rotationSpeed)
-  }
+  }, [onRotate])
+
+  const handleJoystickStart = useCallback((e: TouchEvent | MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (joystickRef.current) {
+      const rect = joystickRef.current.getBoundingClientRect()
+      joystickCenterRef.current = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      }
+      setIsJoystickActive(true)
+      updateJoystick(e)
+    }
+  }, [updateJoystick])
+
+  const handleJoystickMove = useCallback((e: TouchEvent | MouseEvent) => {
+    if (!isJoystickActive) return
+    e.preventDefault()
+    e.stopPropagation()
+    updateJoystick(e)
+  }, [isJoystickActive, updateJoystick])
+
+  const handleJoystickEnd = useCallback((e?: TouchEvent | MouseEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    setIsJoystickActive(false)
+    setJoystickPosition({ x: 0, y: 0 })
+    onRotate(0, 0)
+  }, [onRotate])
 
   // Handle button press/release
   const handleButtonStart = useCallback((direction: 'forward' | 'backward' | 'left' | 'right', e: TouchEvent | MouseEvent) => {
@@ -173,16 +173,18 @@ export default function MobileControls({ onMove, onRotate }: MobileControlsProps
     const cleanup3 = setupButton(leftRef, 'left')
     const cleanup4 = setupButton(rightRef, 'right')
 
+    const activeButtons = activeButtonsRef.current
+
     return () => {
       cleanup1?.()
       cleanup2?.()
       cleanup3?.()
       cleanup4?.()
       // Cleanup all active buttons
-      activeButtonsRef.current.forEach(direction => {
+      activeButtons.forEach(direction => {
         onMove(direction as 'forward' | 'backward' | 'left' | 'right', false)
       })
-      activeButtonsRef.current.clear()
+      activeButtons.clear()
     }
   }, [handleButtonStart, handleButtonEnd, onMove])
 

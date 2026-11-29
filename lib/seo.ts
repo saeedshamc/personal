@@ -2,11 +2,11 @@ import { Metadata } from 'next'
 
 export const defaultMetadata: Metadata = {
   title: {
-    default: 'Software Engineer | Personal Portfolio',
-    template: '%s | Software Engineer Portfolio',
+    default: "Saeed's 3D Portfolio",
+    template: "%s | Saeed's 3D Portfolio",
   },
   description:
-    'Highly motivated software engineer passionate about building scalable web applications, learning new technologies, and contributing to innovative projects.',
+    'Interactive 3D architectural portfolio showcasing software engineering skills, experience, and projects in a walkable 3D environment.',
   keywords: [
     'software engineer',
     'web developer',
@@ -22,24 +22,24 @@ export const defaultMetadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: 'https://yourportfolio.com',
-    siteName: 'Software Engineer Portfolio',
-    title: 'Software Engineer | Personal Portfolio',
+    siteName: "Saeed's 3D Portfolio",
+    title: "Saeed's 3D Portfolio",
     description:
-      'Highly motivated software engineer passionate about building scalable web applications and innovative solutions.',
+      'Interactive 3D architectural portfolio showcasing software engineering skills, experience, and projects in a walkable 3D environment.',
     images: [
       {
         url: '/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'Software Engineer Portfolio',
+        alt: "Saeed's 3D Portfolio",
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Software Engineer | Personal Portfolio',
+    title: "Saeed's 3D Portfolio",
     description:
-      'Highly motivated software engineer passionate about building scalable web applications and innovative solutions.',
+      'Interactive 3D architectural portfolio showcasing software engineering skills, experience, and projects in a walkable 3D environment.',
     images: ['/og-image.jpg'],
   },
   robots: {
