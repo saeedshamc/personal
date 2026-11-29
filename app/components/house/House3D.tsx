@@ -1,12 +1,14 @@
 'use client'
 
 import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import Floor from './Floor'
 import Staircase from './Staircase'
+import StaircaseTower from './StaircaseTower'
+import CityEnvironment from '../three/city/CityEnvironment'
 import { ViewMode } from '../main/Main3DExperience'
-import { FLOOR_WIDTH, FLOOR_DEPTH, FLOOR_HEIGHT as FLOOR_H } from './Floor'
+import { FLOOR_WIDTH, FLOOR_HEIGHT as FLOOR_H } from './Floor'
+import { Project } from '@/data/projects'
 
 interface Section {
   id: string
@@ -26,11 +28,13 @@ interface House3DProps {
   skillViewMode?: ViewMode
   onEnterSkillRoom?: (index: number) => void
   onExitSkillRoom?: () => void
+  onSelectProject?: (project: Project) => void
+  onInteractWorkstation?: () => void
+  onLookTelescope?: () => void
+  onBrewCoffee?: () => void
 }
 
 const FLOOR_HEIGHT = 5
-
-// Position staircase outside the building (to the right side)
 const STAIRCASE_X = FLOOR_WIDTH / 2 + 2
 
 export default function House3D({
@@ -45,18 +49,20 @@ export default function House3D({
   skillViewMode,
   onEnterSkillRoom,
   onExitSkillRoom,
+  onSelectProject,
+  onInteractWorkstation,
+  onLookTelescope,
+  onBrewCoffee,
 }: House3DProps) {
   const houseRef = useRef<THREE.Group>(null)
-
-  useFrame(() => {
-    // House animations if needed
-  })
-
   const totalFloors = sections.length + 1 // +1 for lobby
 
   return (
     <group ref={houseRef}>
-      {/* Ground Floor - Entrance/Lobby */}
+      {/* ============ CITY SKYLINE EXTERIOR ENVIRONMENT ============ */}
+      <CityEnvironment />
+
+      {/* ============ GROUND FLOOR - ENTRANCE LOBBY ============ */}
       <Floor
         floorNumber={0}
         section={null}
@@ -67,16 +73,19 @@ export default function House3D({
         onEnter={() => {}}
         onExit={onExitRoom}
         isLobby={true}
+        onBrewCoffee={onBrewCoffee}
+        onSelectProject={onSelectProject}
+        onInteractWorkstation={onInteractWorkstation}
+        onLookTelescope={onLookTelescope}
       />
 
-      {/* Section Floors */}
+      {/* ============ PORTFOLIO FLOORS (1 TO 5) ============ */}
       {sections.map((section, index) => {
         const floorNumber = index + 1
         const yPosition = floorNumber * FLOOR_HEIGHT
 
         return (
           <group key={section.id}>
-            {/* Floor */}
             <Floor
               floorNumber={floorNumber}
               section={section}
@@ -90,13 +99,24 @@ export default function House3D({
               skillViewMode={section.id === 'skills' ? skillViewMode : undefined}
               onEnterSkillRoom={section.id === 'skills' ? onEnterSkillRoom : undefined}
               onExitSkillRoom={section.id === 'skills' ? onExitSkillRoom : undefined}
+              onSelectProject={onSelectProject}
+              onInteractWorkstation={onInteractWorkstation}
+              onLookTelescope={onLookTelescope}
+              onBrewCoffee={onBrewCoffee}
             />
           </group>
         )
       })}
 
-      {/* ============ EXTERNAL STAIRCASE TOWER ============ */}
+      {/* ============ ENCLOSED MODERN STAIRCASE TOWER ============ */}
       <group position={[STAIRCASE_X, 0, 0]}>
+        {/* Exterior Walls and Windows around Staircase */}
+        <StaircaseTower
+          totalFloors={totalFloors}
+          floorHeight={FLOOR_HEIGHT}
+          currentFloor={currentFloor}
+        />
+
         {/* Staircases for all floors */}
         {Array.from({ length: totalFloors - 1 }).map((_, index) => {
           const fromFloor = index
@@ -115,14 +135,13 @@ export default function House3D({
             />
           )
         })}
-
       </group>
 
-      {/* Connection walkways between building and staircase */}
+      {/* ============ CONNECTION WALKWAYS WITH GLASS RAILINGS ============ */}
       {Array.from({ length: totalFloors }).map((_, floorIndex) => {
         const yPosition = floorIndex * FLOOR_HEIGHT
         return (
-          <ConnectionWalkway 
+          <ConnectionWalkway
             key={`walkway-${floorIndex}`}
             position={[FLOOR_WIDTH / 2, yPosition, 0]}
             floorIndex={floorIndex}
@@ -144,7 +163,7 @@ interface ConnectionWalkwayProps {
 function ConnectionWalkway({ position, floorIndex, isCurrentFloor }: ConnectionWalkwayProps) {
   const walkwayLength = 4
   const walkwayWidth = 2.5
-  const walkwayColor = '#e8e6e3'
+  const walkwayColor = '#1e293b'
 
   return (
     <group position={position}>
@@ -153,10 +172,8 @@ function ConnectionWalkway({ position, floorIndex, isCurrentFloor }: ConnectionW
         <boxGeometry args={[walkwayLength, 0.15, walkwayWidth]} />
         <meshStandardMaterial
           color={walkwayColor}
-          emissive={walkwayColor}
-          emissiveIntensity={isCurrentFloor ? 0.08 : 0.03}
-          metalness={0.2}
-          roughness={0.85}
+          metalness={0.4}
+          roughness={0.6}
         />
       </mesh>
 
@@ -165,37 +182,41 @@ function ConnectionWalkway({ position, floorIndex, isCurrentFloor }: ConnectionW
         <boxGeometry args={[walkwayLength, 0.1, walkwayWidth]} />
         <meshStandardMaterial
           color={walkwayColor}
-          metalness={0.2}
-          roughness={0.85}
+          metalness={0.4}
+          roughness={0.6}
         />
       </mesh>
 
-      {/* Railings */}
-      <mesh position={[walkwayLength / 2, 1, walkwayWidth / 2]}>
-        <boxGeometry args={[walkwayLength, 0.05, 0.05]} />
-        <meshStandardMaterial
-          color="#c4beb5"
-          metalness={0.5}
-          roughness={0.5}
-        />
-      </mesh>
+      {/* Modern Tempered Glass Railings with Stainless Steel Top Rail */}
+      {[-walkwayWidth / 2, walkwayWidth / 2].map((rz, i) => (
+        <group key={`w給-${i}`} position={[walkwayLength / 2, 0.55, rz]}>
+          {/* Glass */}
+          <mesh position={[0, 0, 0]}>
+            <boxGeometry args={[walkwayLength, 0.85, 0.02]} />
+            <meshPhysicalMaterial
+              color="#bae6fd"
+              transparent
+              opacity={0.35}
+              roughness={0.08}
+              metalness={0.1}
+            />
+          </mesh>
+          {/* Handrail */}
+          <mesh position={[0, 0.45, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.025, 0.025, walkwayLength, 8]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.1} />
+          </mesh>
+        </group>
+      ))}
 
-      <mesh position={[walkwayLength / 2, 1, -walkwayWidth / 2]}>
-        <boxGeometry args={[walkwayLength, 0.05, 0.05]} />
-        <meshStandardMaterial
-          color="#c4beb5"
-          metalness={0.5}
-          roughness={0.5}
-        />
-      </mesh>
-
-      {/* Light */}
+      {/* Walkway Lighting */}
       {isCurrentFloor && (
         <pointLight
-          position={[walkwayLength / 2, FLOOR_H - 0.5, 0]}
-          intensity={0.5}
-          color="#fff8f0"
+          position={[walkwayLength / 2, FLOOR_H - 0.4, 0]}
+          intensity={0.6}
+          color="#38bdf8"
           distance={6}
+          decay={2}
         />
       )}
     </group>

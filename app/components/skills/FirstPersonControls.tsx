@@ -263,13 +263,31 @@ const FirstPersonControls = forwardRef<FirstPersonControlsRef, FirstPersonContro
 
       const newX = camera.position.x + velocity.current.x * delta
       const newZ = camera.position.z + velocity.current.z * delta
-      
-      const { height: groundHeight, onStairs, currentFloor } = getGroundHeight(newX, newZ, camera.position.y)
+
+      let clampedX = newX
+      let clampedZ = newZ
+
+      // Room bounds: [-13.2 to 13.2 on X and Z]
+      // Walkway doorway on East wall: x from 12.8 to 18.5, |z| <= 1.3
+      // Staircase tower: x from 15.5 to 22.5, z from -6.8 to 1.8
+      if (clampedX > 13.2) {
+        if (clampedX < 16.0 && Math.abs(clampedZ) > 1.3) {
+          clampedX = 13.2
+        } else {
+          clampedX = Math.min(22.5, clampedX)
+          clampedZ = Math.max(-6.8, Math.min(1.8, clampedZ))
+        }
+      } else {
+        clampedX = Math.max(-13.2, Math.min(13.2, clampedX))
+        clampedZ = Math.max(-13.2, Math.min(13.2, clampedZ))
+      }
+
+      const { height: groundHeight, onStairs, currentFloor } = getGroundHeight(clampedX, clampedZ, camera.position.y)
       
       const targetGroundLevel = groundHeight + cameraHeight
 
-      camera.position.x = newX
-      camera.position.z = newZ
+      camera.position.x = clampedX
+      camera.position.z = clampedZ
 
       if (onStairs) {
         camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetGroundLevel, 0.35)

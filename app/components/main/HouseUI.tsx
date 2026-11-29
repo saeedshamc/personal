@@ -1,6 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { CameraMode } from './Main3DExperience'
+import { Project } from '@/data/projects'
+import { playClickSound } from '@/lib/audio'
 
 interface Section {
   id: string
@@ -13,8 +16,15 @@ interface HouseUIProps {
   currentFloor: number
   currentRoomIndex: number | null
   viewMode: 'corridor' | 'room'
+  cameraMode: CameraMode
+  onCameraModeChange: (mode: CameraMode) => void
   onExitRoom: () => void
   onChangeFloor: (floor: number) => void
+  selectedProject: Project | null
+  onCloseProject: () => void
+  showWorkstationModal: boolean
+  onCloseWorkstation: () => void
+  toastMessage: string | null
 }
 
 export default function HouseUI({
@@ -22,148 +32,319 @@ export default function HouseUI({
   currentFloor,
   currentRoomIndex,
   viewMode,
+  cameraMode,
+  onCameraModeChange,
   onExitRoom,
   onChangeFloor,
+  selectedProject,
+  onCloseProject,
+  showWorkstationModal,
+  onCloseWorkstation,
+  toastMessage,
 }: HouseUIProps) {
-  const [showFloorMenu, setShowFloorMenu] = useState(false)
+  const [isDockCollapsed, setIsDockCollapsed] = useState(false)
+  const [showHelpModal, setShowHelpModal] = useState(false)
 
   const getCurrentSectionName = () => {
-    if (currentFloor === 0) return 'لابی'
+    if (currentFloor === 0) return 'لابی ورودی و کافه'
     return sections[currentFloor - 1]?.name || ''
   }
 
   return (
     <>
-      {/* Top Bar */}
-      <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-start pointer-events-none z-10">
-        {/* Floor Indicator */}
-        <div className="bg-gray-900/80 backdrop-blur-md border border-blue-500/30 rounded-lg p-4 pointer-events-auto">
-          <div className="text-blue-400 text-sm mb-1">طبقه فعلی</div>
-          <div className="text-white text-2xl font-bold">
-            {currentFloor === 0 ? 'لابی' : `طبقه ${currentFloor}`}
+      {/* ========================================================
+          TOAST NOTIFICATION (Top Center)
+         ======================================================== */}
+      {toastMessage && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300">
+          <div className="bg-slate-900/95 border border-sky-500/40 text-sky-200 px-5 py-2.5 rounded-full shadow-2xl text-sm font-medium flex items-center gap-2 backdrop-blur-md">
+            <span>{toastMessage}</span>
           </div>
-          <div className="text-gray-400 text-sm mt-1">
+        </div>
+      )}
+
+      {/* ========================================================
+          TOP BAR (Minimal, Non-obstructive)
+         ======================================================== */}
+      <div className="fixed top-0 left-0 right-0 p-4 flex justify-between items-start pointer-events-none z-20">
+        {/* Floor Indicator Card */}
+        <div className="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3.5 pointer-events-auto backdrop-blur-md shadow-xl min-w-[200px]">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" />
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              موقعیت در برج
+            </span>
+          </div>
+          <div className="text-xl font-bold text-white mt-1">
+            {currentFloor === 0 ? 'طبقه همکف • لابی' : `طبقه ${currentFloor}`}
+          </div>
+          <div className="text-xs text-sky-400 font-medium mt-0.5">
             {getCurrentSectionName()}
           </div>
         </div>
 
-        {/* Floor Navigation */}
-        <div className="relative pointer-events-auto">
+        {/* Right Info & Help Action */}
+        <div className="flex items-center gap-3 pointer-events-auto">
           <button
-            onClick={() => setShowFloorMenu(!showFloorMenu)}
-            className="bg-gray-900/80 backdrop-blur-md border border-blue-500/30 rounded-lg px-4 py-2 text-white hover:bg-gray-800/80 transition-colors"
+            onClick={() => {
+              playClickSound()
+              setShowHelpModal(true)
+            }}
+            className="bg-slate-900/90 hover:bg-slate-800 border border-slate-700/60 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition-all backdrop-blur-md shadow-lg flex items-center gap-1.5"
+            title="راهنمای کلیدها و کنترل‌ها"
           >
-            انتخاب طبقه ▼
+            <span>راهنمای تعامل</span>
+            <span className="bg-slate-800 text-sky-400 px-1.5 py-0.5 rounded text-[10px]">؟</span>
           </button>
+        </div>
+      </div>
 
-          {showFloorMenu && (
-            <div className="absolute top-full right-0 mt-2 bg-gray-900/95 backdrop-blur-md border border-blue-500/30 rounded-lg overflow-hidden min-w-[200px]">
-              {/* Lobby */}
-              <button
-                onClick={() => {
-                  onChangeFloor(0)
-                  setShowFloorMenu(false)
-                }}
-                className={`w-full px-4 py-3 text-right hover:bg-blue-600/20 transition-colors ${
-                  currentFloor === 0 ? 'bg-blue-600/30 text-blue-400' : 'text-white'
-                }`}
-              >
-                <div className="font-medium">لابی</div>
-                <div className="text-sm text-gray-400">ورودی اصلی</div>
-              </button>
+      {/* ========================================================
+          UNIFIED BOTTOM CONTROL DOCK (Zero Viewport Occlusion)
+         ======================================================== */}
+      <div
+        className={`fixed left-1/2 -translate-x-1/2 z-30 transition-all duration-300 pointer-events-auto flex flex-col items-center ${
+          isDockCollapsed ? 'bottom-0 translate-y-[calc(100%-28px)]' : 'bottom-4'
+        }`}
+        style={{ width: 'min(940px, 94vw)' }}
+      >
+        {/* Dock Collapse / Expand Handle */}
+        <button
+          onClick={() => {
+            playClickSound()
+            setIsDockCollapsed(!isDockCollapsed)
+          }}
+          className="bg-slate-900/95 hover:bg-slate-800 border border-slate-700/70 border-b-0 rounded-t-lg px-4 py-1 text-[11px] font-medium text-slate-400 hover:text-sky-300 transition-colors shadow-lg flex items-center gap-1"
+        >
+          <span>{isDockCollapsed ? '▴ نمایش نوار کنترل' : '▾ بستن نوار کنترل'}</span>
+        </button>
 
-              {/* Section Floors */}
-              {sections.map((section, index) => (
+        {/* Main Glassmorphic Dock Container */}
+        <div className="w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 shadow-2xl backdrop-blur-lg flex flex-wrap items-center justify-between gap-4">
+          {/* 1. Camera View Presets */}
+          <div className="flex items-center gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+            <span className="text-[11px] text-slate-400 px-2 font-medium">زاویه دوربین:</span>
+            {[
+              { id: 'first-person', label: '🚶 اول‌شخص' },
+              { id: 'orbit-exterior', label: '🏢 ماکت شهر' },
+              { id: 'orbit-floor', label: '🔍 بازرسی طبقه' },
+              { id: 'city-skyline', label: '🌆 افق شهر' },
+            ].map((cam) => {
+              const active = cameraMode === cam.id
+              return (
                 <button
-                  key={section.id}
-                  onClick={() => {
-                    onChangeFloor(index + 1)
-                    setShowFloorMenu(false)
-                  }}
-                  className={`w-full px-4 py-3 text-right hover:bg-blue-600/20 transition-colors border-t border-gray-700/50 ${
-                    currentFloor === index + 1 ? 'bg-blue-600/30 text-blue-400' : 'text-white'
+                  key={cam.id}
+                  onClick={() => onCameraModeChange(cam.id as CameraMode)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-sky-600 text-white shadow-md'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <div className="font-medium">طبقه {index + 1}</div>
-                  <div className="text-sm text-gray-400">{section.name}</div>
+                  {cam.label}
                 </button>
-              ))}
-            </div>
+              )
+            })}
+          </div>
+
+          {/* 2. Quick Floor Elevator */}
+          <div className="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+            <span className="text-[11px] text-slate-400 px-2 font-medium">آسانسور طبقات:</span>
+            {/* Lobby button */}
+            <button
+              onClick={() => onChangeFloor(0)}
+              className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                currentFloor === 0
+                  ? 'bg-sky-500 text-white ring-2 ring-sky-300'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+              title="همکف • لابی و کافی‌بار"
+            >
+              L
+            </button>
+            {/* Floor buttons */}
+            {sections.map((sec, idx) => {
+              const fNum = idx + 1
+              const active = currentFloor === fNum
+              return (
+                <button
+                  key={sec.id}
+                  onClick={() => onChangeFloor(fNum)}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${
+                    active
+                      ? 'bg-sky-500 text-white ring-2 ring-sky-300'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                  title={`طبقه ${fNum}: ${sec.name}`}
+                >
+                  {fNum}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* 3. Exit Room Button (if inside a room) */}
+          {viewMode === 'room' && (
+            <button
+              onClick={onExitRoom}
+              className="bg-rose-600 hover:bg-rose-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors shadow-md"
+            >
+              خروج از اتاق
+            </button>
           )}
         </div>
       </div>
 
-      {/* Floor Quick Navigation - Right Side */}
-      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-2 pointer-events-auto z-10">
-        {/* Lobby */}
-        <button
-          onClick={() => onChangeFloor(0)}
-          className={`w-12 h-12 rounded-lg flex items-center justify-center transition-all ${
-            currentFloor === 0
-              ? 'bg-blue-600 text-white scale-110'
-              : 'bg-gray-900/80 text-gray-400 hover:bg-gray-800/80 hover:text-white'
-          } backdrop-blur-md border border-blue-500/30`}
-          title="لابی"
-        >
-          L
-        </button>
+      {/* ========================================================
+          PROJECT DETAILS MODAL
+         ======================================================== */}
+      {selectedProject && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button
+              onClick={onCloseProject}
+              className="absolute top-4 left-4 text-slate-400 hover:text-white text-xl w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center"
+            >
+              ✕
+            </button>
 
-        {/* Section Floors */}
-        {sections.map((section, index) => (
-          <button
-            key={section.id}
-            onClick={() => onChangeFloor(index + 1)}
-            className={`w-12 h-12 rounded-lg flex items-center justify-center transition-all ${
-              currentFloor === index + 1
-                ? 'bg-blue-600 text-white scale-110'
-                : 'bg-gray-900/80 text-gray-400 hover:bg-gray-800/80 hover:text-white'
-            } backdrop-blur-md border border-blue-500/30`}
-            title={section.name}
-          >
-            {index + 1}
-          </button>
-        ))}
-      </div>
+            <div className="text-xs font-bold text-sky-400 uppercase tracking-wider mb-1">
+              پروژه برگزیده
+            </div>
+            <h3 className="text-2xl font-bold text-white mb-3">
+              {selectedProject.title}
+            </h3>
 
-      {/* Bottom Instructions */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none z-10">
-        <div className="bg-gray-900/80 backdrop-blur-md border border-blue-500/30 rounded-lg px-6 py-3 text-center">
-          <div className="text-gray-400 text-sm">
-            {viewMode === 'corridor' ? (
-              <>
-                <span className="text-blue-400">WASD</span> برای حرکت • 
-                <span className="text-blue-400 mr-2"> ماوس</span> برای نگاه کردن • 
-                <span className="text-blue-400 mr-2"> کلیک</span> برای قفل کردن
-              </>
-            ) : (
-              <>
-                <span className="text-blue-400">ماوس</span> برای چرخش • 
-                <span className="text-blue-400 mr-2"> اسکرول</span> برای زوم
-              </>
-            )}
+            <p className="text-slate-300 text-sm leading-relaxed mb-5">
+              {selectedProject.description}
+            </p>
+
+            <div className="mb-6">
+              <div className="text-xs font-semibold text-slate-400 mb-2">تکنولوژی‌های استفاده شده:</div>
+              <div className="flex flex-wrap gap-2">
+                {selectedProject.technologies.map((tech) => (
+                  <span
+                    key={tech}
+                    className="bg-slate-800 text-sky-300 border border-slate-700 px-2.5 py-1 rounded-lg text-xs font-medium"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              {selectedProject.githubUrl && (
+                <a
+                  href={selectedProject.githubUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-white py-2.5 rounded-xl text-center text-xs font-medium border border-slate-600 transition-colors"
+                >
+                  مشاهده در GitHub
+                </a>
+              )}
+              {selectedProject.liveUrl && (
+                <a
+                  href={selectedProject.liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl text-center text-xs font-medium transition-colors"
+                >
+                  مشاهده نسخه زنده
+                </a>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
-
-      {/* Room Exit Button */}
-      {viewMode === 'room' && currentRoomIndex !== null && (
-        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 pointer-events-auto z-10">
-          <button
-            onClick={onExitRoom}
-            className="bg-red-600/80 hover:bg-red-500/80 backdrop-blur-md border border-red-500/50 rounded-lg px-6 py-3 text-white font-medium transition-colors"
-          >
-            خروج از سالن
-          </button>
         </div>
       )}
 
-      {/* Current Room Info */}
-      {viewMode === 'room' && currentRoomIndex !== null && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none z-10">
-          <div className="bg-gray-900/80 backdrop-blur-md border border-blue-500/30 rounded-lg px-6 py-3 text-center">
-            <div className="text-blue-400 text-lg font-bold">
-              {sections[currentRoomIndex]?.name}
+      {/* ========================================================
+          DEVELOPER WORKSTATION / BIO MODAL
+         ======================================================== */}
+      {showWorkstationModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button
+              onClick={onCloseWorkstation}
+              className="absolute top-4 left-4 text-slate-400 hover:text-white text-xl w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center"
+            >
+              ✕
+            </button>
+
+            <div className="text-xs font-bold text-sky-400 uppercase tracking-wider mb-1">
+              ایستگاه کاری مهندس سعید شمس
             </div>
+            <h3 className="text-2xl font-bold text-white mb-2">
+              Software Engineer & Creative Technologist
+            </h3>
+            <p className="text-slate-300 text-sm leading-relaxed mb-4">
+              من یک مهندس نرم‌افزار متعهد و علاقه‌مند به توسعه راهکارهای پیشرفته وب، معماری مقیاس‌پذیر و تجربیات سه‌بعدی مدرن هستم.
+            </p>
+
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs font-mono text-sky-300 mb-5 leading-relaxed">
+              <div>&gt; Stack: Next.js, React, TypeScript, Three.js, Node.js</div>
+              <div>&gt; Philosophy: Clean Code, Performance, Seamless UX</div>
+              <div>&gt; Location: Remote / On-Site</div>
+              <div>&gt; Email: shamssaeed2025@gmail.com</div>
+            </div>
+
+            <button
+              onClick={onCloseWorkstation}
+              className="w-full bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl text-center text-xs font-medium transition-colors"
+            >
+              بستن و ادامه گشت‌وگذار در ساختمان
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          HELP & CONTROLS MODAL
+         ======================================================== */}
+      {showHelpModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-right">
+            <button
+              onClick={() => setShowHelpModal(false)}
+              className="absolute top-4 left-4 text-slate-400 hover:text-white text-xl w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center"
+            >
+              ✕
+            </button>
+
+            <h3 className="text-xl font-bold text-white mb-4">
+              راهنمای حرکت و تعامل در برج
+            </h3>
+
+            <div className="space-y-3 text-xs text-slate-300 leading-relaxed mb-6">
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span>کلیدهای <span className="text-sky-400 font-bold">W, A, S, D</span> یا کلیدهای جهت‌نما</span>
+                <span className="text-slate-400">حرکت در طبقات و راهرو</span>
+              </div>
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span><span className="text-sky-400 font-bold">کلیک چپ ماوس</span> روی صفحه</span>
+                <span className="text-slate-400">قفل دوربین و نگاه کردن به اطراف</span>
+              </div>
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span>کلید <span className="text-sky-400 font-bold">Space</span></span>
+                <span className="text-slate-400">پرش و بالا رفتن از پله‌ها</span>
+              </div>
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span>کلید <span className="text-sky-400 font-bold">Esc</span></span>
+                <span className="text-slate-400">آزاد کردن ماوس از حالت دید</span>
+              </div>
+              <div className="flex items-center justify-between bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/50">
+                <span>کلیک روی <span className="text-sky-400 font-bold">اکسسوری‌ها</span></span>
+                <span className="text-slate-400">دستگاه قهوه، کامپیوتر، تلسکوپ و پروژه‌ها</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowHelpModal(false)}
+              className="w-full bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl text-center text-xs font-medium transition-colors"
+            >
+              متوجه شدم
+            </button>
           </div>
         </div>
       )}

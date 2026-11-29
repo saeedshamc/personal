@@ -9,15 +9,18 @@ import HouseUI from './HouseUI'
 import FirstPersonControls, { FirstPersonControlsRef, StaircaseInfo } from '../skills/FirstPersonControls'
 import MobileControlsWrapper from '../skills/MobileControlsWrapper'
 import TroikaTextConfigProvider from '../three/TroikaTextConfigProvider'
+import { Project } from '@/data/projects'
+import { playChimeSound, playClickSound } from '@/lib/audio'
 
 export type ViewMode = 'corridor' | 'room'
+export type CameraMode = 'first-person' | 'orbit-exterior' | 'orbit-floor' | 'city-skyline'
 
-const sections = [
-  { id: 'skills', name: 'Skills', category: 'main' },
-  { id: 'about', name: 'About', category: 'main' },
-  { id: 'experience', name: 'Experience', category: 'main' },
-  { id: 'projects', name: 'Projects', category: 'main' },
-  { id: 'contact', name: 'Contact', category: 'main' },
+export const sections = [
+  { id: 'skills', name: 'مهارت‌ها (Skills)', category: 'main' },
+  { id: 'about', name: 'درباره من (About)', category: 'main' },
+  { id: 'experience', name: 'سوابق کاری (Experience)', category: 'main' },
+  { id: 'projects', name: 'پروژه‌ها (Projects)', category: 'main' },
+  { id: 'contact', name: 'ارتباط و پنت‌هاوس (Contact)', category: 'main' },
 ]
 
 const FLOOR_HEIGHT = 5
@@ -28,17 +31,22 @@ export default function Main3DExperience() {
   const [currentFloor, setCurrentFloor] = useState(0)
   const [currentRoomIndex, setCurrentRoomIndex] = useState<number | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>('corridor')
+  const [cameraMode, setCameraMode] = useState<CameraMode>('first-person')
   const [isMobile, setIsMobile] = useState(false)
   const controlsRef = useRef<FirstPersonControlsRef>(null)
-  
+
+  // Interactive Modals State
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [showWorkstationModal, setShowWorkstationModal] = useState(false)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+
   const [currentSkillRoomIndex, setCurrentSkillRoomIndex] = useState<number | null>(null)
   const [skillViewMode, setSkillViewMode] = useState<ViewMode>('corridor')
 
   const staircases = useMemo<StaircaseInfo[]>(() => {
     const result: StaircaseInfo[] = []
     const totalFloors = sections.length + 1
-    
-    // All staircases are in the external tower at STAIRCASE_X
+
     for (let i = 0; i < totalFloors - 1; i++) {
       const yPosition = i * FLOOR_HEIGHT
       result.push({
@@ -47,7 +55,6 @@ export default function Main3DExperience() {
         toFloor: i + 1,
       })
     }
-    
     return result
   }, [])
 
@@ -65,6 +72,13 @@ export default function Main3DExperience() {
     return () => window.removeEventListener('resize', checkMobile)
   }, [])
 
+  const showToast = (msg: string) => {
+    setToastMessage(msg)
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev))
+    }, 4000)
+  }
+
   const handleMobileMove = (direction: 'forward' | 'backward' | 'left' | 'right', active: boolean) => {
     if (controlsRef.current) {
       controlsRef.current.handleMobileMove(direction, active)
@@ -78,28 +92,32 @@ export default function Main3DExperience() {
   }
 
   const changeFloor = (floor: number) => {
+    playChimeSound()
     setCurrentFloor(floor)
     setCurrentRoomIndex(null)
     setViewMode('corridor')
+    showToast(`انتقال به ${floor === 0 ? 'لابی' : `طبقه ${floor}: ${sections[floor - 1]?.name}`}`)
   }
 
   const handleFloorChange = (floor: number) => {
     if (floor !== currentFloor) {
       setCurrentFloor(floor)
+      showToast(`ورود به ${floor === 0 ? 'لابی' : `طبقه ${floor}: ${sections[floor - 1]?.name}`}`)
     }
   }
 
   const enterRoom = (roomIndex: number) => {
+    playClickSound()
     if (controlsRef.current) {
       const canvas = document.querySelector('canvas')
       if (canvas && document.pointerLockElement === canvas) {
         document.exitPointerLock()
       }
     }
-    
+
     setCurrentRoomIndex(roomIndex)
     setViewMode('room')
-    
+
     if (sections[roomIndex].id === 'skills') {
       setSkillViewMode('corridor')
       setCurrentSkillRoomIndex(null)
@@ -107,6 +125,7 @@ export default function Main3DExperience() {
   }
 
   const exitRoom = () => {
+    playClickSound()
     if (currentRoomIndex !== null && sections[currentRoomIndex].id === 'skills') {
       if (skillViewMode === 'room' && currentSkillRoomIndex !== null) {
         setCurrentSkillRoomIndex(null)
@@ -114,90 +133,157 @@ export default function Main3DExperience() {
         return
       }
     }
-    
+
     setCurrentRoomIndex(null)
     setViewMode('corridor')
   }
 
   const enterSkillRoom = (skillIndex: number) => {
+    playClickSound()
     setCurrentSkillRoomIndex(skillIndex)
     setSkillViewMode('room')
   }
 
   const exitSkillRoom = () => {
+    playClickSound()
     setCurrentSkillRoomIndex(null)
     setSkillViewMode('corridor')
   }
 
-  const getCameraYPosition = () => {
-    return currentFloor * FLOOR_HEIGHT + 1.6
+  const handleBrewCoffee = () => {
+    showToast('☕ اسپرسوی خوش‌طعم تازه آماده شد! نوش جان.')
+  }
+
+  const handleInteractWorkstation = () => {
+    setShowWorkstationModal(true)
+  }
+
+  const handleLookTelescope = () => {
+    setCameraMode('city-skyline')
+    showToast('🔭 نمای زوم روی آسمان‌خراش‌ها و افق درخشان شهر!')
+  }
+
+  // Camera initial positions based on mode
+  const getCameraPosition = (): [number, number, number] => {
+    const floorY = currentFloor * FLOOR_HEIGHT
+    switch (cameraMode) {
+      case 'orbit-exterior':
+        return [45, 25, 45]
+      case 'orbit-floor':
+        return [18, floorY + 8, 18]
+      case 'city-skyline':
+        return [0, floorY + 1.8, -12]
+      case 'first-person':
+      default:
+        return [0, floorY + 1.6, 5]
+    }
   }
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-dark-900">
+    <div className="relative w-screen h-screen overflow-hidden bg-dark-900 select-none">
       <TroikaTextConfigProvider>
-      <Canvas
-        gl={{ alpha: true, antialias: true }}
-        dpr={[1, 2]}
-        className="absolute inset-0"
-      >
-        <PerspectiveCamera 
-          makeDefault 
-          position={[0, getCameraYPosition(), 5]} 
-          fov={75} 
-        />
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[10, 10, 5]} intensity={1} />
-        <directionalLight position={[-10, -10, -5]} intensity={0.5} color="#3b82f6" />
-        <pointLight position={[0, 10 + currentFloor * FLOOR_HEIGHT, 0]} intensity={0.5} color="#3b82f6" />
-
-        <Suspense fallback={null}>
-          {viewMode === 'corridor' || (currentRoomIndex !== null && sections[currentRoomIndex].id === 'skills' && skillViewMode === 'corridor') ? (
-            <FirstPersonControls 
-              ref={controlsRef}
-              onMobileRotate={isMobile ? () => {} : undefined}
-              floorY={currentFloor * FLOOR_HEIGHT}
-              staircases={staircases}
-              onFloorChange={handleFloorChange}
-              totalFloors={sections.length}
-            />
-          ) : (
-            <OrbitControls
-              enableZoom={true}
-              enablePan={false}
-              minDistance={3}
-              maxDistance={8}
-              enableRotate={true}
-            />
-          )}
-          
-          <House3D
-            sections={sections}
-            currentFloor={currentFloor}
-            currentRoomIndex={currentRoomIndex}
-            viewMode={viewMode}
-            onEnterRoom={enterRoom}
-            onExitRoom={exitRoom}
-            onChangeFloor={changeFloor}
-            currentSkillRoomIndex={currentSkillRoomIndex}
-            skillViewMode={skillViewMode}
-            onEnterSkillRoom={enterSkillRoom}
-            onExitSkillRoom={exitSkillRoom}
+        <Canvas
+          gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+          dpr={[1, 2]}
+          className="absolute inset-0"
+        >
+          <PerspectiveCamera
+            makeDefault
+            position={getCameraPosition()}
+            fov={70}
           />
-        </Suspense>
-      </Canvas>
+
+          {/* Studio & Ambient Lighting Rig */}
+          <ambientLight intensity={0.45} />
+          <directionalLight position={[30, 45, 25]} intensity={1.2} color="#ffffff" castShadow />
+          <directionalLight position={[-30, 20, -25]} intensity={0.6} color="#38bdf8" />
+          <pointLight position={[0, currentFloor * FLOOR_HEIGHT + 4, 0]} intensity={0.5} color="#fef08a" />
+
+          <Suspense fallback={null}>
+            {/* Camera Controls Selection */}
+            {cameraMode === 'first-person' && (viewMode === 'corridor' || (currentRoomIndex !== null && sections[currentRoomIndex].id === 'skills' && skillViewMode === 'corridor')) ? (
+              <FirstPersonControls
+                ref={controlsRef}
+                onMobileRotate={isMobile ? () => {} : undefined}
+                floorY={currentFloor * FLOOR_HEIGHT}
+                staircases={staircases}
+                onFloorChange={handleFloorChange}
+                totalFloors={sections.length}
+              />
+            ) : cameraMode === 'orbit-exterior' ? (
+              <OrbitControls
+                makeDefault
+                enableZoom={true}
+                enablePan={true}
+                minDistance={15}
+                maxDistance={150}
+                target={[8, 15, 0]}
+              />
+            ) : cameraMode === 'city-skyline' ? (
+              <OrbitControls
+                makeDefault
+                enableZoom={true}
+                enablePan={false}
+                minDistance={2}
+                maxDistance={35}
+                target={[0, currentFloor * FLOOR_HEIGHT + 2, -50]}
+              />
+            ) : (
+              <OrbitControls
+                makeDefault
+                enableZoom={true}
+                enablePan={true}
+                minDistance={4}
+                maxDistance={35}
+                target={[0, currentFloor * FLOOR_HEIGHT + 1.8, 0]}
+                enableRotate={true}
+              />
+            )}
+
+            {/* 3D House, Skyline & Accessories */}
+            <House3D
+              sections={sections}
+              currentFloor={currentFloor}
+              currentRoomIndex={currentRoomIndex}
+              viewMode={viewMode}
+              onEnterRoom={enterRoom}
+              onExitRoom={exitRoom}
+              onChangeFloor={changeFloor}
+              currentSkillRoomIndex={currentSkillRoomIndex}
+              skillViewMode={skillViewMode}
+              onEnterSkillRoom={enterSkillRoom}
+              onExitSkillRoom={exitSkillRoom}
+              onSelectProject={(proj) => setSelectedProject(proj)}
+              onInteractWorkstation={handleInteractWorkstation}
+              onLookTelescope={handleLookTelescope}
+              onBrewCoffee={handleBrewCoffee}
+            />
+          </Suspense>
+        </Canvas>
       </TroikaTextConfigProvider>
 
+      {/* Persian UI Overlay with Unified Bottom Control Dock */}
       <HouseUI
         sections={sections}
         currentFloor={currentFloor}
         currentRoomIndex={currentRoomIndex}
         viewMode={viewMode}
+        cameraMode={cameraMode}
+        onCameraModeChange={(mode) => {
+          playClickSound()
+          setCameraMode(mode)
+        }}
         onExitRoom={exitRoom}
         onChangeFloor={changeFloor}
+        selectedProject={selectedProject}
+        onCloseProject={() => setSelectedProject(null)}
+        showWorkstationModal={showWorkstationModal}
+        onCloseWorkstation={() => setShowWorkstationModal(false)}
+        toastMessage={toastMessage}
       />
 
-      {isMobile && (viewMode === 'corridor' || (currentRoomIndex !== null && sections[currentRoomIndex].id === 'skills' && skillViewMode === 'corridor')) && (
+      {/* Mobile Controls for touch devices */}
+      {isMobile && cameraMode === 'first-person' && (viewMode === 'corridor' || (currentRoomIndex !== null && sections[currentRoomIndex].id === 'skills' && skillViewMode === 'corridor')) && (
         <MobileControlsWrapper
           onMove={handleMobileMove}
           onRotate={handleMobileRotate}
