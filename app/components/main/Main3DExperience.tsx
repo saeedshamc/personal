@@ -185,8 +185,8 @@ export default function Main3DExperience() {
     <div className="relative w-screen h-screen overflow-hidden bg-dark-900 select-none">
       <TroikaTextConfigProvider>
         <Canvas
-          gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
-          dpr={[1, 2]}
+          gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+          dpr={[1, 1.5]}
           className="absolute inset-0"
         >
           <PerspectiveCamera

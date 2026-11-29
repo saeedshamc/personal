@@ -1,352 +1,255 @@
 'use client'
 
-import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
-interface BuildingData {
+interface BuildingInfo {
+  id: string
   x: number
   z: number
   width: number
   depth: number
   height: number
   color: string
-  windowColor: string
-  hasAntenna: boolean
-  hasHelipad: boolean
-  roofHeight: number
+  isPark: boolean
 }
 
+interface Pedestrian {
+  id: number
+  x: number
+  z: number
+  dirX: number
+  dirZ: number
+  speed: number
+  color: string
+}
+
+const CHUNK_SIZE = 80
+const VIEW_DISTANCE = 2 // 5x5 chunks around player
+
 export default function CityEnvironment() {
-  const carsRef = useRef<THREE.Group>(null)
+  const { camera } = useThree()
+  const pedestriansRef = useRef<THREE.Group>(null)
 
-  // Generate procedural skyline buildings around the building
-  const buildings = useMemo<BuildingData[]>(() => {
-    const list: BuildingData[] = []
-    const buildingPalette = [
-      '#1e293b', // slate
-      '#0f172a', // midnight
-      '#18181b', // dark zinc
-      '#111827', // dark gray
-      '#1e1b4b', // deep indigo
-      '#022c22', // deep emerald glass
-      '#172554', // deep blue
-    ]
-    const windowColors = ['#fef08a', '#93c5fd', '#67e8f9', '#ffffff', '#fed7aa']
+  // Track player chunk to dynamically generate procedural city chunks on the fly
+  const [playerChunk, setPlayerChunk] = useState({ cx: 0, cz: 0 })
 
-    // We keep a clear zone around our house: [-25 to 35 on X, -25 to 25 on Z]
-    const houseBounds = { minX: -26, maxX: 36, minZ: -26, maxZ: 26 }
-
-    const rings = [
-      { radius: 65, count: 20, minH: 35, maxH: 70 },
-      { radius: 105, count: 28, minH: 50, maxH: 110 },
-      { radius: 155, count: 36, minH: 70, maxH: 150 },
-      { radius: 210, count: 42, minH: 90, maxH: 180 },
-    ]
-
-    let seed = 12345
-    const pseudoRandom = () => {
-      seed = (seed * 9301 + 49297) % 233280
-      return seed / 233280
+  useFrame(() => {
+    const pcx = Math.floor((camera.position.x + CHUNK_SIZE / 2) / CHUNK_SIZE)
+    const pcz = Math.floor((camera.position.z + CHUNK_SIZE / 2) / CHUNK_SIZE)
+    if (pcx !== playerChunk.cx || pcz !== playerChunk.cz) {
+      setPlayerChunk({ cx: pcx, cz: pcz })
     }
+  })
 
-    rings.forEach((ring) => {
-      for (let i = 0; i < ring.count; i++) {
-        const angle = (i / ring.count) * Math.PI * 2 + pseudoRandom() * 0.2
-        const dist = ring.radius + (pseudoRandom() - 0.5) * 20
-        const x = Math.cos(angle) * dist
-        const z = Math.sin(angle) * dist
+  // Procedural generation of city chunks around player
+  const cityChunks = useMemo(() => {
+    const chunks: Map<string, { buildings: BuildingInfo[]; pedestrians: Pedestrian[] }> = new Map()
 
-        // Skip if too close to main building
-        if (x >= houseBounds.minX && x <= houseBounds.maxX && z >= houseBounds.minZ && z <= houseBounds.maxZ) {
+    const buildingPalette = ['#1e293b', '#0f172a', '#18181b', '#111827', '#1e1b4b', '#172554']
+    const pedestrianColors = ['#38bdf8', '#f43f5e', '#10b981', '#fbbf24', '#a855f7']
+
+    for (let dx = -VIEW_DISTANCE; dx <= VIEW_DISTANCE; dx++) {
+      for (let dz = -VIEW_DISTANCE; dz <= VIEW_DISTANCE; dz++) {
+        const cx = playerChunk.cx + dx
+        const cz = playerChunk.cz + dz
+        const key = `${cx},${cz}`
+
+        // Skip chunks overlapping central portfolio house
+        if (Math.abs(cx) <= 1 && Math.abs(cz) <= 1 && (cx !== 0 || cz !== 0)) {
           continue
         }
 
-        const width = 12 + pseudoRandom() * 16
-        const depth = 12 + pseudoRandom() * 16
-        const height = ring.minH + pseudoRandom() * (ring.maxH - ring.minH)
-        const color = buildingPalette[Math.floor(pseudoRandom() * buildingPalette.length)]
-        const windowColor = windowColors[Math.floor(pseudoRandom() * windowColors.length)]
-        const hasAntenna = pseudoRandom() > 0.4
-        const hasHelipad = !hasAntenna && pseudoRandom() > 0.5
-        const roofHeight = 1 + pseudoRandom() * 3
+        const chunkBuildings: BuildingInfo[] = []
+        const chunkPeds: Pedestrian[] = []
 
-        list.push({
-          x,
-          z,
-          width,
-          depth,
-          height,
-          color,
-          windowColor,
-          hasAntenna,
-          hasHelipad,
-          roofHeight,
-        })
+        // Deterministic pseudo-random based on chunk coordinates
+        let seed = Math.abs(cx * 73856093 ^ cz * 19349663)
+        const rnd = () => {
+          seed = (seed * 9301 + 49297) % 233280
+          return seed / 233280
+        }
+
+        const isParkChunk = (Math.abs(cx + cz) % 5 === 0)
+
+        if (isParkChunk) {
+          // Park chunk with trees and benches
+          chunkBuildings.push({
+            id: `park-${cx}-${cz}`,
+            x: cx * CHUNK_SIZE,
+            z: cz * CHUNK_SIZE,
+            width: CHUNK_SIZE - 4,
+            depth: CHUNK_SIZE - 4,
+            height: 0.1,
+            color: '#064e3b',
+            isPark: true,
+          })
+        } else {
+          // Standard City Block with Office Towers
+          const gridCount = 2
+          const spacing = CHUNK_SIZE / gridCount
+
+          for (let gx = 0; gx < gridCount; gx++) {
+            for (let gz = 0; gz < gridCount; gz++) {
+              const offsetX = (gx - 0.55) * (spacing * 0.8)
+              const offsetZ = (gz - 0.55) * (spacing * 0.8)
+              const x = cx * CHUNK_SIZE + offsetX
+              const z = cz * CHUNK_SIZE + offsetZ
+
+              const width = 16 + rnd() * 14
+              const depth = 16 + rnd() * 14
+              const height = 40 + rnd() * 90
+              const color = buildingPalette[Math.floor(rnd() * buildingPalette.length)]
+
+              chunkBuildings.push({
+                id: `b-${cx}-${cz}-${gx}-${gz}`,
+                x,
+                z,
+                width,
+                depth,
+                height,
+                color,
+                isPark: false,
+              })
+            }
+          }
+
+          // Generate Pedestrians / NPCs patrolling sidewalks in this chunk
+          for (let p = 0; p < 3; p++) {
+            const px = cx * CHUNK_SIZE + (rnd() - 0.5) * (CHUNK_SIZE - 20)
+            const pz = cz * CHUNK_SIZE + (rnd() - 0.5) * (CHUNK_SIZE - 20)
+            const angle = rnd() * Math.PI * 2
+            chunkPeds.push({
+              id: Math.abs(Math.floor(rnd() * 100000)),
+              x: px,
+              z: pz,
+              dirX: Math.cos(angle),
+              dirZ: Math.sin(angle),
+              speed: 1.5 + rnd() * 1.5,
+              color: pedestrianColors[Math.floor(rnd() * pedestrianColors.length)],
+            })
+          }
+        }
+
+        chunks.set(key, { buildings: chunkBuildings, pedestrians: chunkPeds })
       }
-    })
+    }
 
+    return chunks
+  }, [playerChunk])
+
+  // Flatten all visible chunk data
+  const allBuildings = useMemo(() => {
+    const list: BuildingInfo[] = []
+    cityChunks.forEach((data) => list.push(...data.buildings))
     return list
-  }, [])
+  }, [cityChunks])
 
-  // Animate traffic light trails
+  const allPedestrians = useMemo(() => {
+    const list: Pedestrian[] = []
+    cityChunks.forEach((data) => list.push(...data.pedestrians))
+    return list
+  }, [cityChunks])
+
+  // Animate NPCs walking along sidewalks
   useFrame((_, delta) => {
-    if (carsRef.current) {
-      carsRef.current.children.forEach((car) => {
-        car.position.z += car.userData.speed * delta
-        if (car.position.z > 220) car.position.z = -220
-        if (car.position.z < -220) car.position.z = 220
+    if (pedestriansRef.current) {
+      pedestriansRef.current.children.forEach((pedGroup, idx) => {
+        const ped = allPedestrians[idx]
+        if (ped) {
+          pedGroup.position.x += ped.dirX * ped.speed * delta
+          pedGroup.position.z += ped.dirZ * ped.speed * delta
+
+          // Bounce back if too far from chunk center
+          const maxDist = CHUNK_SIZE * VIEW_DISTANCE
+          if (Math.abs(pedGroup.position.x - camera.position.x) > maxDist || Math.abs(pedGroup.position.z - camera.position.z) > maxDist) {
+            pedGroup.position.x = camera.position.x + (Math.random() - 0.5) * 100
+            pedGroup.position.z = camera.position.z + (Math.random() - 0.5) * 100
+          }
+        }
       })
     }
   })
 
-  // Traffic vehicles on distant avenues
-  const trafficVehicles = useMemo(() => {
-    const cars = []
-    const lanes = [-55, -45, 55, 65, -95, 95]
-    for (let i = 0; i < 40; i++) {
-      const laneX = lanes[i % lanes.length]
-      const dir = laneX > 0 ? 1 : -1
-      const z = -200 + (i * 12) + (Math.random() * 8)
-      const isRed = Math.random() > 0.5
-      cars.push({
-        x: laneX,
-        z,
-        speed: (25 + Math.random() * 20) * dir,
-        color: isRed ? '#ef4444' : '#fef08a',
-        width: 1.6,
-        length: 3.5,
-      })
-    }
-    return cars
-  }, [])
-
   return (
     <group>
-      {/* Horizon Fog matching twilight sky */}
-      <fogExp2 attach="fog" args={['#090d16', 0.005]} />
+      {/* Horizon Fog */}
+      <fogExp2 attach="fog" args={['#090d16', 0.0035]} />
 
-      {/* Atmospheric Star Skybox / Distant Stars */}
-      <group>
-        {Array.from({ length: 120 }).map((_, i) => {
-          const theta = Math.random() * Math.PI * 2
-          const phi = Math.acos(Math.random() * 0.8 + 0.2)
-          const radius = 300
-          const x = radius * Math.sin(phi) * Math.cos(theta)
-          const y = radius * Math.cos(phi) + 20
-          const z = radius * Math.sin(phi) * Math.sin(theta)
-          const size = 0.5 + Math.random() * 0.8
-          return (
-            <mesh key={i} position={[x, y, z]}>
-              <sphereGeometry args={[size, 4, 4]} />
-              <meshBasicMaterial color="#e0f2fe" transparent opacity={0.65} />
-            </mesh>
-          )
-        })}
-      </group>
-
-      {/* Ground City Floor - Asphalt / Road Grid */}
-      <mesh position={[0, -0.2, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[600, 600]} />
-        <meshStandardMaterial
-          color="#0b0f17"
-          roughness={0.95}
-          metalness={0.1}
-        />
+      {/* Ground City Asphalt Grid */}
+      <mesh position={[0, -0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[800, 800]} />
+        <meshBasicMaterial color="#0b0f17" />
       </mesh>
 
-      {/* City Road Markings / Street Grids */}
-      {[-50, 60, -90, 100].map((roadX, idx) => (
-        <group key={`road-${idx}`}>
-          {/* Road Strip */}
-          <mesh position={[roadX, -0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[14, 500]} />
-            <meshStandardMaterial color="#141a24" roughness={0.8} />
-          </mesh>
-          {/* Center Line */}
-          <mesh position={[roadX, -0.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.3, 500]} />
-            <meshBasicMaterial color="#334155" />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Traffic Cars */}
-      <group ref={carsRef}>
-        {trafficVehicles.map((car, idx) => (
-          <group
-            key={`car-${idx}`}
-            position={[car.x, 0.4, car.z]}
-            userData={{ speed: car.speed }}
-          >
-            <mesh>
-              <boxGeometry args={[car.width, 0.8, car.length]} />
-              <meshBasicMaterial color="#1e293b" />
+      {/* Dynamic Procedural City Chunks (Buildings & Parks) */}
+      {allBuildings.map((b) =>
+        b.isPark ? (
+          <group key={b.id} position={[b.x, 0, b.z]}>
+            {/* Park Lawn */}
+            <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[b.width, b.depth]} />
+              <meshBasicMaterial color="#064e3b" />
             </mesh>
-            {/* Headlights / Taillights */}
-            <mesh position={[0, 0, car.speed > 0 ? car.length / 2 : -car.length / 2]}>
-              <boxGeometry args={[car.width * 0.8, 0.25, 0.1]} />
-              <meshBasicMaterial color={car.color} />
+            {/* Park Trees (Procedural low-poly tree clusters) */}
+            {[-20, 0, 20].map((tx, ti) =>
+              [-20, 0, 20].map((tz, tj) => (
+                <group key={`tree-${ti}-${tj}`} position={[tx + (ti - 1) * 5, 0, tz + (tj - 1) * 5]}>
+                  {/* Trunk */}
+                  <mesh position={[0, 1.5, 0]}>
+                    <cylinderGeometry args={[0.3, 0.4, 3, 6]} />
+                    <meshBasicMaterial color="#451a03" />
+                  </mesh>
+                  {/* Foliage */}
+                  <mesh position={[0, 3.5, 0]}>
+                    <coneGeometry args={[1.8, 3, 6]} />
+                    <meshBasicMaterial color="#15803d" />
+                  </mesh>
+                </group>
+              ))
+            )}
+            {/* Park Bench */}
+            <group position={[0, 0, 0]}>
+              <mesh position={[0, 0.4, 0]}>
+                <boxGeometry args={[2.5, 0.1, 0.8]} />
+                <meshBasicMaterial color="#78350f" />
+              </mesh>
+              <mesh position={[-1.1, 0.2, 0]}>
+                <boxGeometry args={[0.1, 0.4, 0.8]} />
+                <meshBasicMaterial color="#334155" />
+              </mesh>
+              <mesh position={[1.1, 0.2, 0]}>
+                <boxGeometry args={[0.1, 0.4, 0.8]} />
+                <meshBasicMaterial color="#334155" />
+              </mesh>
+            </group>
+          </group>
+        ) : (
+          <mesh key={b.id} position={[b.x, b.height / 2, b.z]}>
+            <boxGeometry args={[b.width, b.height, b.depth]} />
+            <meshBasicMaterial color={b.color} />
+          </mesh>
+        )
+      )}
+
+      {/* Walking Pedestrians / NPCs in City Streets */}
+      <group ref={pedestriansRef}>
+        {allPedestrians.map((ped) => (
+          <group key={ped.id} position={[ped.x, 0, ped.z]}>
+            {/* Pedestrian Body / Torso */}
+            <mesh position={[0, 0.9, 0]}>
+              <cylinderGeometry args={[0.25, 0.2, 1.1, 8]} />
+              <meshBasicMaterial color={ped.color} />
+            </mesh>
+            {/* Pedestrian Head */}
+            <mesh position={[0, 1.6, 0]}>
+              <sphereGeometry args={[0.18, 8, 8]} />
+              <meshBasicMaterial color="#fcd34d" />
             </mesh>
           </group>
         ))}
       </group>
-
-      {/* Streetlights */}
-      {[-45, 55, -95, 95].map((stX, sIdx) =>
-        Array.from({ length: 12 }).map((_, lIdx) => {
-          const stZ = -220 + lIdx * 40
-          return (
-            <group key={`sl-${sIdx}-${lIdx}`} position={[stX, 0, stZ]}>
-              {/* Pole */}
-              <mesh position={[0, 4, 0]}>
-                <cylinderGeometry args={[0.1, 0.14, 8, 8]} />
-                <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-              </mesh>
-              {/* Lamp Head */}
-              <mesh position={[0, 8, 0]}>
-                <boxGeometry args={[0.6, 0.2, 0.6]} />
-                <meshBasicMaterial color="#fef08a" />
-              </mesh>
-              {/* Light glow point */}
-              <pointLight
-                position={[0, 7.8, 0]}
-                color="#fef08a"
-                intensity={0.6}
-                distance={24}
-                decay={2}
-              />
-            </group>
-          )
-        })
-      )}
-
-      {/* Office Towers & Skyscrapers */}
-      {buildings.map((b, i) => (
-        <group key={`bldg-${i}`} position={[b.x, b.height / 2, b.z]}>
-          {/* Main Tower Body */}
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[b.width, b.height, b.depth]} />
-            <meshStandardMaterial
-              color={b.color}
-              metalness={0.65}
-              roughness={0.25}
-            />
-          </mesh>
-
-          {/* Lit Window Matrix on 4 Facades */}
-          <TowerWindows
-            width={b.width}
-            height={b.height}
-            depth={b.depth}
-            windowColor={b.windowColor}
-          />
-
-          {/* Architectural Crown / Rooftop Structure */}
-          <mesh position={[0, b.height / 2 + b.roofHeight / 2, 0]}>
-            <boxGeometry args={[b.width * 0.75, b.roofHeight, b.depth * 0.75]} />
-            <meshStandardMaterial color="#0f172a" metalness={0.7} roughness={0.3} />
-          </mesh>
-
-          {/* Red Warning Beacon on top of high towers */}
-          {b.height > 80 && (
-            <mesh position={[0, b.height / 2 + b.roofHeight + (b.hasAntenna ? 8 : 1), 0]}>
-              <sphereGeometry args={[0.5, 8, 8]} />
-              <meshBasicMaterial color="#ef4444" />
-            </mesh>
-          )}
-
-          {/* Rooftop Antenna Spire */}
-          {b.hasAntenna && (
-            <group position={[0, b.height / 2 + b.roofHeight, 0]}>
-              <mesh position={[0, 4, 0]}>
-                <cylinderGeometry args={[0.08, 0.35, 8, 8]} />
-                <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-              </mesh>
-            </group>
-          )}
-
-          {/* Rooftop Helipad */}
-          {b.hasHelipad && (
-            <group position={[0, b.height / 2 + b.roofHeight + 0.05, 0]}>
-              <mesh rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[b.width * 0.2, b.width * 0.28, 16]} />
-                <meshBasicMaterial color="#e2e8f0" />
-              </mesh>
-            </group>
-          )}
-        </group>
-      ))}
-
-      {/* City Skyline Ambient Lighting */}
-      <hemisphereLight args={['#1e293b', '#05070a', 0.6]} />
-      <directionalLight
-        position={[-80, 120, -50]}
-        intensity={0.8}
-        color="#38bdf8"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-      />
-    </group>
-  )
-}
-
-// Procedural Window Grid on Skyscrapers
-function TowerWindows({
-  width,
-  height,
-  depth,
-  windowColor,
-}: {
-  width: number
-  height: number
-  depth: number
-  windowColor: string
-}) {
-  const windowPlates = useMemo(() => {
-    // Generate horizontal glowing floor bands / window strips
-    const bands = []
-    const floorHeight = 3.5
-    const totalFloors = Math.floor(height / floorHeight)
-    const margin = 0.8
-
-    for (let f = 1; f < totalFloors - 1; f++) {
-      // Chance of floor being lit
-      if ((f * 7 + Math.floor(width)) % 3 !== 0) {
-        const y = -height / 2 + f * floorHeight + 1.2
-        bands.push(y)
-      }
-    }
-    return bands
-  }, [width, height])
-
-  return (
-    <group>
-      {/* Front & Back Window Bands */}
-      {windowPlates.map((y, idx) => (
-        <group key={`band-${idx}`}>
-          {/* Front */}
-          <mesh position={[0, y, depth / 2 + 0.02]}>
-            <planeGeometry args={[width * 0.85, 1.2]} />
-            <meshBasicMaterial color={windowColor} transparent opacity={0.65} />
-          </mesh>
-          {/* Back */}
-          <mesh position={[0, y, -depth / 2 - 0.02]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[width * 0.85, 1.2]} />
-            <meshBasicMaterial color={windowColor} transparent opacity={0.65} />
-          </mesh>
-          {/* Left */}
-          <mesh position={[-width / 2 - 0.02, y, 0]} rotation={[0, -Math.PI / 2, 0]}>
-            <planeGeometry args={[depth * 0.85, 1.2]} />
-            <meshBasicMaterial color={windowColor} transparent opacity={0.65} />
-          </mesh>
-          {/* Right */}
-          <mesh position={[width / 2 + 0.02, y, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <planeGeometry args={[depth * 0.85, 1.2]} />
-            <meshBasicMaterial color={windowColor} transparent opacity={0.65} />
-          </mesh>
-        </group>
-      ))}
     </group>
   )
 }
